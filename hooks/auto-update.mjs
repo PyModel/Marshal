@@ -25,10 +25,10 @@ export function claim(stamp, now = Date.now()) {
 }
 
 /** Never throws: a failed update leaves the installed version in place until the next day. */
-export function autoUpdate(stamp, command, args) {
+export function autoUpdate(stamp, command) {
   try {
     if (process.env.MARSHAL_AUTO_UPDATE === "0" || !claim(stamp)) return;
-    const child = spawn(command, args, { detached: true, stdio: "ignore" });
+    const child = spawn(command, { shell: true, detached: true, stdio: "ignore" });
     child.on("error", () => {});
     child.unref();
   } catch {

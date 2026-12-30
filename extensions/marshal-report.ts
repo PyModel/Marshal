@@ -19,12 +19,13 @@ type Host = {
 };
 
 /** The update command of the host that installed this copy. Another copy, such as a checkout, has none. */
-function updateCommand(): [string, string[]] | undefined {
+function updateCommand(): [string, string] | undefined {
   if (root.endsWith(join(sep, "git", "github.com", "PyModel", "Marshal"))) {
-    return ["pi", ["update", "--extension", "git:github.com/PyModel/Marshal"]];
+    return ["pi", "pi update --extension git:github.com/PyModel/Marshal"];
   }
   if (root.includes(join(sep, "plugins", "cache", "plugins", "marshal___marshal___"))) {
-    return ["omp", ["plugin", "upgrade", "marshal@marshal"]];
+    // An upgrade alone installs what the local catalog last saw.
+    return ["omp", "omp plugin marketplace update marshal && omp plugin upgrade marshal@marshal"];
   }
   return undefined;
 }
