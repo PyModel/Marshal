@@ -1,8 +1,8 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logos/marshal-logo-reverse.svg">
-  <img alt="Marshal" width="320" src="docs/brand/logos/marshal-logo-color.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logos/marshal-banner-reverse.svg">
+  <img alt="Marshal" width="300" src="docs/brand/logos/marshal-banner-color.svg">
 </picture>
 
 **Agent output. In order.**
