@@ -298,3 +298,60 @@ done
     assert!(out.status.success(), "{out:?}");
     assert_eq!(out.stdout, b"pi extension smoke test passed\n");
 }
+
+/// An OMP stub that answers the whole probe and then runs `ending` instead of exiting.
+fn omp_that_lingers(ending: &str) -> Output {
+    smoke(
+        "check-pi-extension",
+        &["--runtime=omp"],
+        "omp",
+        &format!(
+            r#"
+echo '{{"type":"extension_ui_request","method":"setStatus","statusKey":"marshal","statusText":"ADHD ON"}}'
+echo '{{"type":"available_commands_update","commands":[{{"name":"marshal"}},{{"name":"skill:marshal"}}]}}'
+read -r line
+echo '{{"id":"new-session","success":true,"type":"response"}}'
+read -r line
+echo '{{"id":"messages-new-session","type":"response","data":{{"messages":[{{"customType":"marshal-rules"}}]}}}}'
+{ending}
+"#
+        ),
+    )
+}
+
+#[test]
+fn a_host_that_outlives_its_input_is_asked_to_stop() {
+    let out = omp_that_lingers("sleep 60");
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(out.stdout, b"omp extension smoke test passed\n");
+}
+
+#[test]
+fn a_host_that_ignores_the_stop_request_fails_the_check() {
+    let out = omp_that_lingers("trap '' TERM\nsleep 60");
+    assert_eq!(out.status.code(), Some(1), "{out:?}");
+    assert!(
+        String::from_utf8_lossy(&out.stderr)
+            .contains("Agent RPC did not exit within 10 seconds of the end of its input"),
+        "{out:?}"
+    );
+}
+
+#[test]
+fn a_failed_expectation_names_itself() {
+    let out = smoke(
+        "check-pi-extension",
+        &["--runtime=omp"],
+        "omp",
+        r#"
+echo '{"type":"available_commands_update","commands":[{"name":"marshal"}]}'
+read -r line
+"#,
+    );
+    assert_eq!(out.status.code(), Some(1), "{out:?}");
+    assert!(
+        String::from_utf8_lossy(&out.stderr)
+            .contains("AssertionError: the command skill:marshal is not registered"),
+        "{out:?}"
+    );
+}

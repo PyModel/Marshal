@@ -197,13 +197,28 @@ fn validate_package_manifest() -> Result<()> {
     }
     ensure!(
         package["pi"] == json!({"extensions":["./extensions/marshal.ts"],"skills":["./skills"]}),
-        "AssertionError"
+        "AssertionError: package.json does not declare the Pi extension and skills"
     );
     ensure!(
         package["omp"] == json!({"extensions":["./extensions/marshal.ts"]}),
-        "AssertionError"
+        "AssertionError: package.json does not declare the OMP extension"
     );
     Ok(())
+}
+
+/// How long a host gets to exit after its input ends, and again after SIGTERM.
+const SHUTDOWN: Duration = Duration::from_secs(5);
+
+/// Ask a process to stop. `Child::kill` sends SIGKILL, which a host cannot handle.
+fn terminate(pid: u32) -> bool {
+    cfg!(unix)
+        && Command::new("kill")
+            .args(["-TERM", &pid.to_string()])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .is_ok_and(|status| status.success())
 }
 
 struct RpcClient {
@@ -220,7 +235,11 @@ struct Reply {
 
 impl Reply {
     fn check(&self) -> Result<()> {
-        ensure!(self.data["success"] == true, "AssertionError");
+        ensure!(
+            self.data["success"] == true,
+            "AssertionError: the host reported a failed request: {}",
+            self.data
+        );
         Ok(())
     }
     fn has_active_status(&self) -> Result<bool> {
@@ -235,7 +254,7 @@ impl Reply {
     fn no_agent_start(&self) -> Result<()> {
         ensure!(
             !self.events.iter().any(|v| v["type"] == "agent_start"),
-            "AssertionError"
+            "AssertionError: a command started an agent turn"
         );
         Ok(())
     }
@@ -250,7 +269,7 @@ impl RpcClient {
                 .stderr(stderr.try_clone()?),
         )?;
         let stdout = process
-            .0
+            .child()
             .stdout
             .take()
             .context("RuntimeError: Agent RPC stdout is unavailable")?;
@@ -329,7 +348,7 @@ impl RpcClient {
         command["id"] = json!(id);
         let stdin = self
             .process
-            .0
+            .child()
             .stdin
             .as_mut()
             .context("RuntimeError: Agent RPC stdin is unavailable")?;
@@ -355,12 +374,27 @@ impl RpcClient {
     }
 
     fn close(mut self) -> Result<()> {
-        self.process.0.stdin.take();
-        let Some(status) = self.process.0.wait_timeout(Duration::from_secs(5))? else {
-            return Ok(());
+        let child = self.process.child();
+        child.stdin.take();
+        let mut asked = false;
+        let status = match child.wait_timeout(SHUTDOWN)? {
+            Some(status) => status,
+            None => {
+                asked = terminate(child.id());
+                child.wait_timeout(SHUTDOWN)?.with_context(|| {
+                    format!(
+                        "RuntimeError: Agent RPC did not exit within {} seconds of the end of its input",
+                        2 * SHUTDOWN.as_secs()
+                    )
+                })?
+            }
         };
+        #[cfg(unix)]
+        let stopped = asked && std::os::unix::process::ExitStatusExt::signal(&status) == Some(15);
+        #[cfg(not(unix))]
+        let stopped = asked;
         ensure!(
-            status.success(),
+            status.success() || stopped,
             "RuntimeError: Agent RPC exited with {}: {}",
             status.code().unwrap_or(-1),
             self.diagnostics()?
@@ -375,10 +409,13 @@ fn test_commands(reply: &Reply, names: &Value) -> Result<()> {
             names
                 .as_array()
                 .is_some_and(|cmds| cmds.iter().any(|cmd| cmd["name"] == name)),
-            "AssertionError"
+            "AssertionError: the command {name} is not registered"
         );
     }
-    ensure!(reply.has_active_status()?, "AssertionError");
+    ensure!(
+        reply.has_active_status()?,
+        "AssertionError: the ADHD ON status is missing at startup"
+    );
     Ok(())
 }
 
@@ -410,11 +447,14 @@ fn test_pi(client: &mut RpcClient, flag: &Path) -> Result<()> {
     ensure!(
         message_count(&entries, "marshal-rules")? == 1
             && message_count(&entries, "marshal-disabled")? == 0,
-        "AssertionError"
+        "AssertionError: startup should inject the rules once and no disabled marker"
     );
     let reload = client.prompt("reload-enabled", "/reload-probe")?;
     reload.check()?;
-    ensure!(reload.has_active_status()?, "AssertionError");
+    ensure!(
+        reload.has_active_status()?,
+        "AssertionError: the ADHD ON status is missing after a reload"
+    );
     ensure!(
         message_count(&client.entries("entries-reloaded")?, "marshal-rules")? == 1,
         "AssertionError: Rules were injected twice for one active session"
@@ -422,30 +462,39 @@ fn test_pi(client: &mut RpcClient, flag: &Path) -> Result<()> {
 
     let off = client.prompt("toggle-off", "/marshal")?;
     off.check()?;
-    ensure!(off.cleared_status()?, "AssertionError");
+    ensure!(
+        off.cleared_status()?,
+        "AssertionError: /marshal did not clear the status"
+    );
     let entries = client.entries("entries-toggled-off")?;
     ensure!(
         !latest_enabled(&entries)? && message_count(&entries, "marshal-disabled")? == 1,
-        "AssertionError"
+        "AssertionError: /marshal should turn the mode off and add one disabled marker"
     );
 
     let reload = client.prompt("reload-disabled", "/reload-probe")?;
     reload.check()?;
-    ensure!(!reload.has_active_status()?, "AssertionError");
+    ensure!(
+        !reload.has_active_status()?,
+        "AssertionError: a reload turned a disabled mode on"
+    );
     let entries = client.entries("entries-reload-disabled")?;
     ensure!(
         message_count(&entries, "marshal-rules")? == 1
             && message_count(&entries, "marshal-disabled")? == 1,
-        "AssertionError"
+        "AssertionError: a reload while off changed the injected messages"
     );
 
     let on = client.prompt("toggle-on", "/marshal")?;
     on.check()?;
-    ensure!(on.has_active_status()?, "AssertionError");
+    ensure!(
+        on.has_active_status()?,
+        "AssertionError: /marshal did not restore the ADHD ON status"
+    );
     let entries = client.entries("entries-toggled-on")?;
     ensure!(
         latest_enabled(&entries)? && message_count(&entries, "marshal-rules")? == 2,
-        "AssertionError"
+        "AssertionError: /marshal should turn the mode on and inject the rules a second time"
     );
 
     client.prompt("explicit-off", "/marshal off")?.check()?;
@@ -455,15 +504,18 @@ fn test_pi(client: &mut RpcClient, flag: &Path) -> Result<()> {
     let entries = client.entries("entries-enabled")?;
     ensure!(
         latest_enabled(&entries)? && message_count(&entries, "marshal-rules")? == 3,
-        "AssertionError"
+        "AssertionError: /skill:marshal should turn the mode on and inject the rules a third time"
     );
 
     let stop = client.prompt("stop-phrase", "normal mode")?;
     stop.check()?;
-    ensure!(stop.cleared_status()?, "AssertionError");
+    ensure!(
+        stop.cleared_status()?,
+        "AssertionError: the phrase normal mode did not clear the status"
+    );
     ensure!(
         !latest_enabled(&client.entries("entries-stopped")?)?,
-        "AssertionError"
+        "AssertionError: the phrase normal mode did not turn the mode off"
     );
 
     for (id, text, handled) in [

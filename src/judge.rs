@@ -239,6 +239,15 @@ pub fn run(args: &[String]) -> Result<i32> {
         .and_then(|(_, s)| s.split_once("<!-- judge:end -->"))
         .map_or(rubric.as_str(), |(s, _)| s);
     let cases = evals::read_jsonl(&args.cases)?;
+    for case in &cases {
+        ensure!(
+            case["prompt"]
+                .as_str()
+                .is_some_and(|prompt| !prompt.trim().is_empty()),
+            "Case {} has no prompt, so there is no task to grade against",
+            case["id"]
+        );
+    }
     let rows = evals::read_jsonl(&args.responses)?;
     ensure!(
         !rows.is_empty(),

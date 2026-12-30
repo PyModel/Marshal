@@ -293,3 +293,66 @@ fn responses_are_fenced_with_a_random_boundary() {
     }
     assert_ne!(tags[0], tags[1]);
 }
+
+#[test]
+fn a_case_without_a_task_is_refused_before_any_judge_call() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    // The runner leaves a file behind when it is called.
+    fs::write(
+        dir.path().join("config"),
+        json!({"local":{"command":["touch","called"]}}).to_string(),
+    )?;
+    fs::write(dir.path().join("cases"), r#"{"id":"one","prompt":"  "}"#)?;
+    let rows = ["candidate", "baseline"]
+        .map(|c| json!({"case_id":"one","trial":1,"condition":c,"response":"test"}).to_string());
+    fs::write(dir.path().join("responses"), rows.join("\n"))?;
+    let result = Command::new(env!("CARGO_BIN_EXE_marshal"))
+        .current_dir(dir.path())
+        .args([
+            "judge",
+            "--runner-config",
+            "config",
+            "--runner",
+            "local",
+            "--responses",
+            "responses",
+            "--cases",
+            "cases",
+            "--output",
+            "scores",
+        ])
+        .output()?;
+    assert!(!result.status.success());
+    assert!(
+        String::from_utf8_lossy(&result.stderr).contains("Case \"one\" has no prompt"),
+        "{result:?}"
+    );
+    assert!(!dir.path().join("called").exists());
+
+    // A missing rubric names its file.
+    fs::write(dir.path().join("cases"), r#"{"id":"one","prompt":"Task"}"#)?;
+    let result = Command::new(env!("CARGO_BIN_EXE_marshal"))
+        .current_dir(dir.path())
+        .args([
+            "judge",
+            "--runner-config",
+            "config",
+            "--runner",
+            "local",
+            "--responses",
+            "responses",
+            "--cases",
+            "cases",
+            "--rubric",
+            "absent-rubric.md",
+            "--output",
+            "scores",
+        ])
+        .output()?;
+    assert!(!result.status.success());
+    assert!(
+        String::from_utf8_lossy(&result.stderr).contains("absent-rubric.md"),
+        "{result:?}"
+    );
+    Ok(())
+}
