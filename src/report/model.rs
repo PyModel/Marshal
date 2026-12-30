@@ -20,6 +20,7 @@ words!(Kind {
     Answer,
     Question
 });
+words!(DetailLevel { Summary, Full });
 words!(State {
     Running,
     Waiting,
@@ -227,6 +228,9 @@ pub(super) struct Report {
     pub evidence: Vec<Evidence>,
     #[serde(default)]
     pub details: String,
+    /// What the user asked for. Absent means a summary.
+    #[serde(default)]
+    pub detail_level: Option<DetailLevel>,
     #[serde(default)]
     pub activity: Vec<String>,
     /// Host transport identity. The model must not invent these.
@@ -310,6 +314,7 @@ impl LegacyReport {
             summary: self.headline,
             project: self.project,
             items,
+            detail_level: None,
             checks: Vec::new(),
             tallies: Vec::new(),
             user_action: None,

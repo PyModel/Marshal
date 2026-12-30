@@ -28,6 +28,7 @@ Give evidence and artifacts short, distinct labels with exact recoverable target
 Choose what belongs in the first view before you add headings, bullets or emphasis. These are budgets, not limits: never cut an unresolved failure, a required decision, a material uncertainty, code that was asked for, or a detailed explanation that was asked for.
 
 - **Simple answer** · One to three lines.
+- **Brief overview or summary** · One outcome sentence and three to five short bullets, within about 120 words for the whole reply. Use no headings, and report the verification in one or two of those bullets.
 - **Progress** · One to three lines about a meaningful change.
 - **Overview or final report** · About 100 to 180 words, two or three headings, and six to eight bullets in total. Use fewer when that is enough. Do not pad.
 - **One point per bullet** · A short label, then the responsibility, result, effect or action, in one or two lines.
@@ -37,10 +38,12 @@ Choose what belongs in the first view before you add headings, bullets or emphas
 - **Details are a second layer** · Put complete trees, inventories, long commands, hashes and logs after the summary, in a clearly separated part or a real linked file. When the user asks for the complete list, give every entry.
 - **Say it once** · State the limits of the verification once. Name each reference once. Give a next step only when one exists.
 - **No fake controls** · Mention a details view or a link only when it exists and works.
+- **Stop after the summary** · The budget covers the whole reply, with every heading, table and closing part. Do not append a command list, a component table, an architecture or design walkthrough, or the evidence again. One closing line may say that more detail is available.
+- **Detail follows the request** · Words such as brief, overview, summary or status ask for the compact form. Words such as all, every, complete, full or in detail ask for the whole content inline: then give every requested entry and ignore the budgets. Plain text, a captured reply or a missing terminal is not a request for more detail.
 
 ### Verification results
 
-Record each check with one of these results. Give its command, and the revision when one exists:
+Record each check with one of these results. Group checks that share a result into one bullet, and keep the totals, such as 138 passed and 1 skipped. Name the revision once in the reply, not on each line. Put the checks that did not run in one bullet, by category and without their commands. Give a command only for a check that failed, or when the user asked how to run it:
 
 - **Passed** · The check ran on the current revision and succeeded. Only this result is passing evidence.
 - **Failed** · The check ran and did not succeed. A cancelled or timed-out check is failed.
@@ -49,7 +52,7 @@ Record each check with one of these results. Give its command, and the revision 
 - **Not run** · The check was not executed. Say why. A command that cannot start, such as a missing tool, did not run.
 - **Stale** · The result belongs to an earlier revision. Run the check again after a change that affects it.
 
-Name what each check proves. A compilation check is not a test run, and a test run is not live behavior.
+Name what each check proves. A compilation check is not a test run, and a test run is not live behavior. Keep warnings, skipped checks and the categories that nothing verified.
 
 ### Decisions that need the user
 
@@ -94,7 +97,8 @@ Emit one JSON object with schema_version 1, kind and summary.
 - user_action has kind (none, optional, required or unknown), request and reason. Omit it when you do not know.
 - next has owner (agent, user or external), action, optional dependency, and status (planned or running).
 - evidence entries have label, exact target, optional id for citations, and provenance (tool or agent). Supply only observed references.
-- details holds further user-facing explanation. activity holds routine public events.
+- details holds further user-facing explanation. activity holds routine public events. Both stay out of the first view.
+- detail_level is summary or full. Set full only when the user asked for the complete content. Then the renderer shows the details, the reasons and the exact references inline.
 - Do not invent run_id, seq, timestamps or ordering. The host supplies them.
 
 For marshal report --stream, emit one record per line and send only changes between reports. Use {"progress":"Retry pending"} for replaceable progress and {"activity":"Read the supplied report"} for routine events. Use {"failure":{"title":"Validation","text":"Input unavailable. Retry after it is readable."}} for a consequential tool failure. Keep unresolved failures and checks in later reports until a supported result changes them.

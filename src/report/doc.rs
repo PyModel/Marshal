@@ -1,28 +1,26 @@
 //! Turn an accepted report, or what survives of a rejected one, into ordered blocks.
 use super::layout::{Block, Style, Tone, label_tone, span};
 use super::model::{
-    ActionKind, Check, Expected, FailureItem, Item, Kind, NextStatus, Observed, Owner, Provenance,
-    Report, Section, Severity, State,
+    ActionKind, Check, DetailLevel, Expected, FailureItem, Item, Kind, NextStatus, Observed, Owner,
+    Provenance, Report, Section, Severity, State,
 };
 use super::validate::Findings;
 use serde_json::Value;
 use unicode_width::UnicodeWidthStr;
 
 pub(super) struct View {
+    /// The reader asked this command for the second layer.
     pub details: bool,
-    /// Exact targets are always listed when a reader cannot open a details view.
-    pub redirected: bool,
-    /// The input stays on disk, so the reader can ask for the details again.
-    pub recoverable: bool,
     /// Display columns of the page.
     pub width: usize,
 }
 
-impl View {
-    /// The first view selects; the full view keeps every supplied fact.
-    fn full(&self) -> bool {
-        self.details
-    }
+/// The first view selects; the full view keeps every supplied fact.
+///
+/// The level follows what the reader or the report asked for. A pipe, a file or a missing
+/// terminal says nothing about how much the reader wants to see.
+fn full(report: &Report, view: &View) -> bool {
+    view.details || report.detail_level == Some(DetailLevel::Full)
 }
 
 fn state_label(state: State) -> (&'static str, Tone) {
@@ -158,10 +156,10 @@ fn item_block(report: &Report, names: &[String], item: &Item, view: &View) -> Bl
     } else if !item.text.trim().is_empty() {
         body.push((item.text.clone(), Style::Text));
     }
-    if view.details && !item.detail.trim().is_empty() {
+    if full(report, view) && !item.detail.trim().is_empty() {
         body.push((item.detail.clone(), Style::Muted));
     }
-    if view.full() {
+    if full(report, view) {
         body.extend(cited(report, names, &item.evidence));
     }
     Block::Bullet(spans, body)
@@ -181,7 +179,7 @@ fn check_block(report: &Report, names: &[String], check: &Check, view: &View) ->
         .checks
         .iter()
         .any(|other| other.label == check.label && other.attempt_id.trim() != attempt);
-    if !attempt.is_empty() && (retried || view.full()) {
+    if !attempt.is_empty() && (retried || full(report, view)) {
         spans.push(span(format!("· Attempt {attempt}"), Style::Muted));
     }
     let mut body = Vec::new();
@@ -196,7 +194,7 @@ fn check_block(report: &Report, names: &[String], check: &Check, view: &View) ->
     ] {
         let reason = reason.trim();
         // The label already says that a verified detection failed as expected.
-        if !reason.is_empty() && (view.full() || !check.detection_verified()) {
+        if !reason.is_empty() && (full(report, view) || !check.detection_verified()) {
             body.push((format!("{name}: {reason}"), Style::Text));
         } else if reason.is_empty() && failed_negative {
             body.push((format!("{name}: not stated"), Style::Text));
@@ -209,14 +207,16 @@ fn check_block(report: &Report, names: &[String], check: &Check, view: &View) ->
             Style::Text,
         ));
     }
+    // An answer has no task to complete, so the note would only add words.
     match check.required_for_completion {
+        _ if report.state.is_none() && report.legacy.is_none() => {}
         Some(false) => spans.push(span("· not required for completion", Style::Muted)),
         None if !check.satisfied() => {
             spans.push(span("· completion requirement unknown", Style::Muted));
         }
         _ => {}
     }
-    if view.full() {
+    if full(report, view) {
         body.extend(cited(report, names, &check.evidence));
     }
     Block::Bullet(spans, body)
@@ -396,14 +396,13 @@ pub(super) fn report(report: &Report, findings: &Findings, view: &View) -> Vec<B
             ]));
         }
         if !report.details.trim().is_empty() {
-            // Hide the detail layer only when the control that shows it works.
-            if view.details || !view.recoverable {
+            if full(report, view) {
                 blocks.push(Block::Body(report.details.clone()));
             } else {
                 let lines = report.details.trim().lines().count();
                 let noun = if lines == 1 { "line" } else { "lines" };
                 blocks.push(Block::Line(vec![span(
-                    format!("{lines} {noun} hidden. Use --details to show them."),
+                    format!("{lines} {noun} not shown. Use --details to include them."),
                     Style::Muted,
                 )]));
             }
@@ -417,7 +416,7 @@ pub(super) fn report(report: &Report, findings: &Findings, view: &View) -> Vec<B
         let shown: Vec<usize> = (0..report.evidence.len())
             .filter(|index| !repeated(report, *index))
             .collect();
-        if view.details || view.redirected {
+        if full(report, view) {
             // Each exact target appears once, under its label.
             blocks.push(Block::Heading("Evidence".into()));
             for &index in &shown {
@@ -461,7 +460,7 @@ pub(super) fn report(report: &Report, findings: &Findings, view: &View) -> Vec<B
         }
     }
     if !report.activity.is_empty() {
-        if view.details {
+        if full(report, view) {
             blocks.push(Block::Heading("Activity".into()));
             blocks.extend(
                 report

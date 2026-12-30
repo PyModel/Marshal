@@ -326,8 +326,6 @@ fn single(text: &str, opts: &Options, page: &Page, out: &mut impl Write) -> Resu
     ensure!(!text.trim().is_empty(), "expected a report on stdin");
     let view = View {
         details: opts.details,
-        redirected: !page.terminal,
-        recoverable: opts.file.as_os_str() != "-",
         width: page.width,
     };
     let structured = text.trim_start().starts_with(['{', '[']);
@@ -462,8 +460,6 @@ pub fn run(args: &[String]) -> Result<i32> {
             page: &page,
             view: View {
                 details: opts.details,
-                redirected: !terminal,
-                recoverable: opts.file.as_os_str() != "-" || opts.export.is_some(),
                 width: page.width,
             },
             out: &mut out,

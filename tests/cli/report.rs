@@ -42,7 +42,7 @@ const V1: &str = include_str!("../../examples/stopped-orders.v1.json");
 #[test]
 fn first_format_snapshot_preserves_exceptions_and_references() -> Result<()> {
     let fixture = include_str!("../../examples/stopped-orders.json");
-    let report = render(fixture, &["--width", "80"])?;
+    let report = render(fixture, &["--width", "80", "--details"])?;
     assert!(!report.contains('\x1b'));
     assert!(
         report
@@ -232,7 +232,7 @@ fn cancellation_keeps_known_changes_and_continuing_work() -> Result<()> {
 #[test]
 fn a_long_answer_keeps_its_substance_and_structure() -> Result<()> {
     let report = render(
-        r#"{"schema_version":1,"kind":"answer","summary":"Use a process group to stop the whole tree.",
+        r#"{"schema_version":1,"kind":"answer","summary":"Use a process group to stop the whole tree.","detail_level":"full",
             "details":"Why it works:\n- The group id covers every descendant.\n- One signal reaches all of them.\n\n```sh\nkill -KILL -- -$pgid\n```\nReap the child afterwards."}"#,
         &["--width", "60"],
     )?;
@@ -292,7 +292,7 @@ fn prose_is_shown_as_received_with_a_notice() -> Result<()> {
 #[test]
 fn essential_content_wraps_at_40_80_and_120_columns() -> Result<()> {
     for width in [40usize, 80, 120] {
-        let report = render(V1, &["--width", &width.to_string()])?;
+        let report = render(V1, &["--width", &width.to_string(), "--details"])?;
         assert!(
             report
                 .lines()
@@ -334,7 +334,7 @@ fn colliding_artifact_names_stay_distinct_with_exact_targets() -> Result<()> {
         r#"{"schema_version":1,"kind":"final","state":"partial","summary":"Two runs.","user_action":{"kind":"none"},
             "evidence":[{"label":"results.tsv","target":"runs/a/a-very-long-directory-name-that-exceeds-the-line/results.tsv"},
                         {"label":"results.tsv","target":"runs/b/results.tsv"}]}"#,
-        &["--width", "40"],
+        &["--width", "40", "--details"],
     )?;
     assert!(report.contains("results.tsv [1]") && report.contains("results.tsv [2]"));
     assert!(
@@ -518,7 +518,6 @@ fn file(name: &str, args: &[&str]) -> Result<String> {
 fn a_dense_inspection_gets_a_compact_first_view() -> Result<()> {
     let compact = file("repository-inspection.v1.json", &["--width", "80"])?;
     // An ordinary overview fits in about 15 to 25 rendered lines at 80 columns.
-    // Exact targets follow the rule line, because redirected text has no details view.
     let lines = compact
         .lines()
         .take_while(|line| !line.starts_with("----"))
@@ -530,13 +529,14 @@ fn a_dense_inspection_gets_a_compact_first_view() -> Result<()> {
     assert!(words.contains("6 default hosts") && words.contains("16 agent IDs"));
     assert!(words.contains("not tested runtime support"));
     assert!(!compact.contains("install/routes.rs") && !compact.contains("Requested tree"));
-    assert!(compact.contains("Use --details to show them."));
+    assert!(compact.contains("Use --details to include them."));
     // A compilation check is not a test run.
     assert!(compact.contains("compilation only · PASSED"));
     assert!(compact.contains("Tests, full CI and live host behavior · NOT RUN"));
-    // The same basename with two targets stays unambiguous; a repeated reference is shown once.
-    assert!(compact.contains("src/report/mod.rs") && compact.contains("src/install/mod.rs"));
-    assert_eq!(compact.matches("docs/handoff.md").count(), 1);
+    // The same basename stays unambiguous by its label; a repeated reference is named once.
+    assert!(compact.contains("mod.rs · report") && compact.contains("mod.rs · install"));
+    assert_eq!(compact.matches("Handoff").count(), 1);
+    assert!(!compact.contains("src/install/mod.rs"));
     Ok(())
 }
 
@@ -563,11 +563,106 @@ fn the_full_view_keeps_the_requested_tree_and_check_context() -> Result<()> {
 }
 
 #[test]
-fn details_stay_inline_when_no_details_view_can_show_them() -> Result<()> {
-    // Input from a pipe cannot be rendered again, so a hidden layer would be lost.
+fn captured_output_is_as_compact_as_the_terminal_view() -> Result<()> {
+    // A pipe or a capture is not a request for more detail.
     let fixture = include_str!("../../examples/repository-inspection.v1.json");
     let piped = render(fixture, &["--width", "80"])?;
-    assert!(piped.contains("  install/routes.rs") && !piped.contains("Use --details"));
+    assert_eq!(
+        piped,
+        file("repository-inspection.v1.json", &["--width", "80"])?
+    );
+    assert!(!piped.contains("install/routes.rs") && piped.contains("Use --details"));
+    Ok(())
+}
+
+const BRIEF: &str = include_str!("../../examples/brief-overview.v1.json");
+const COMPLETE: &str = include_str!("../../examples/full-architecture.v1.json");
+
+#[test]
+fn a_brief_overview_is_one_outcome_and_a_few_bullets() -> Result<()> {
+    let expected = "\
+Marshal is a Rust CLI that renders agent reports and installs report rules in
+six hosts. Its local checks passed at 8fd4137; release and live checks did not
+run.
+
+Verification
+- Formatting and Clippy · PASSED
+- Rust tests · 138 passed, 0 failed · PASSED
+- Node tests · 40 passed, 0 failed, 1 skipped · PASSED
+  A module-format warning was reported.
+- Release manifest paths · 11 of 11 present · PASSED
+  This does not establish release validity.
+- Release build, evaluation and scenario validation, dependency audit,
+  ShellCheck, live host probes · NOT RUN
+
+Details
+19 lines not shown. Use --details to include them.
+
+----------------------------------------
+Evidence: Check log (--details lists the exact targets)
+";
+    // The whole published answer, on a terminal-less run, from a pipe and from a file.
+    for out in [
+        render(BRIEF, &["--width", "80"])?,
+        render(BRIEF, &["--width", "80", "--plain"])?,
+        file("brief-overview.v1.json", &["--width", "80"])?,
+    ] {
+        assert_eq!(out, expected);
+        assert!(out.split_whitespace().count() <= 120);
+        assert_eq!(out.matches("8fd4137").count(), 1);
+        assert_eq!(out.lines().filter(|line| line.starts_with("- ")).count(), 5);
+        // No command inventory and no walkthrough follow the summary.
+        assert!(!out.contains("check-adherence") && !out.contains("Architecture"));
+    }
+    Ok(())
+}
+
+#[test]
+fn a_request_for_everything_keeps_all_ten_commands_inline() -> Result<()> {
+    let out = render(COMPLETE, &["--width", "80"])?;
+    for command in [
+        "setup",
+        "report",
+        "package-qoder-plugin",
+        "manage-install",
+        "check-codex-plugin",
+        "check-pi-extension",
+        "run-evals",
+        "run-scenario-eval",
+        "judge",
+        "check-adherence",
+    ] {
+        assert!(
+            out.contains(&format!("\n- {command}: ")),
+            "{command}: {out}"
+        );
+    }
+    assert!(out.contains("Architecture:") && out.contains("escapes control characters"));
+    assert!(out.contains("verification/checks-8fd4137.log") && !out.contains("not shown"));
+    // The verification facts stay the same in both forms.
+    for fact in [
+        "138 passed, 0 failed",
+        "1 skipped",
+        "NOT RUN",
+        "module-format",
+    ] {
+        assert!(out.contains(fact) && render(BRIEF, &[])?.contains(fact));
+    }
+    // The reader can also ask the command for the second layer of a summary.
+    let asked = render(BRIEF, &["--width", "80", "--details"])?;
+    assert!(asked.contains("\n- check-adherence: ") && asked.contains("Architecture:"));
+    Ok(())
+}
+
+#[test]
+fn machine_readable_output_is_not_shortened() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("report.jsonl");
+    render(BRIEF, &["--export", path.to_str().expect("utf-8 path")])?;
+    let exported = std::fs::read_to_string(&path)?;
+    assert!(exported.contains("check-adherence") && exported.contains("checks-8fd4137.log"));
+    let (code, out) = run(COMPLETE, &["--check"])?;
+    assert!(code == 0 && out.trim() == "valid", "{out}");
     Ok(())
 }
 

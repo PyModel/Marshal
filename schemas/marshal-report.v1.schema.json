@@ -168,6 +168,11 @@
         }
       }
     },
+    "detail_level": {
+      "enum": ["summary", "full"],
+      "default": "summary",
+      "description": "full: the user asked for the complete content, so details, reasons and exact references are shown inline. summary: they stay behind --details."
+    },
     "details": {
       "type": "string",
       "description": "Further user-facing explanation that keeps a long answer complete. Never private reasoning."

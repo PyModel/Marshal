@@ -64,13 +64,13 @@ cargo run --quiet -- report examples/stopped-orders.json --details --plain
 
 The [sample](examples/stopped-orders.json) illustrates the supplied design. Its paths are example references. Marshal prints the supplied facts without checking file existence or inferring a status from a command's exit code.
 
-- Use `--details` for technical notes, complete references, and public activity. Redirected reports always include full reference targets.
+- Use `--details` for technical notes, exact reference targets, and public activity.
 - Write new integrations against the version 1 contract: `marshal report --schema` prints its JSON Schema, and [this sample](examples/stopped-orders.v1.json) uses it. It separates the task state from each check, records expected and observed results, and names who owns the next step. The older format of the first sample still renders.
 - Use `--check` to validate a report without printing it, and `--format markdown` for a host that renders Markdown.
 - Marshal never turns a doubtful report into a success. A success claim with a failed or pending required check renders as `CONFLICT`. A report that cannot be validated renders as `REPORT INCOMPLETE` with the outcome unknown.
 - Exit status: `0` when the report is accepted, `1` when Marshal rejected input and printed a fallback, `2` for a usage error.
 - Claude Code can also load this repository as a plugin: `/plugin marketplace add PyModel/Marshal`, then `/plugin install marshal@marshal`. The plugin applies the Marshal output style to every session and replaces your selected output style while it is enabled.
-- The first view is compact: one outcome, short bullets, one line per check, and each reference once. Verified reasons, per-item citations and the `details` text belong to the second layer. `--details` shows it. When the report comes from a pipe and cannot be rendered again, Marshal keeps the `details` text inline so that nothing is lost.
+- The first view is compact: one outcome, short bullets, one line per check, and each reference once. Verified reasons, per-item citations and the `details` text belong to the second layer. `--details` shows it, and so does `"detail_level": "full"` in a report whose user asked for the complete content. The level follows the request and never the output device: a pipe, a capture or a missing terminal gets the same compact view. `--export` and `--check` always keep the whole record.
 - Without `--width`, prose wraps at 88 columns or at the terminal width, whichever is smaller. An exact target such as a path or a command is never wrapped.
 - Use `--plain` for an undecorated transcript. Set a nonempty `NO_COLOR` to disable automatic color. Status labels remain visible.
 - Use `--stream` for successive JSON objects. Send only changes during routine progress. Include all open concerns in a requested snapshot.
