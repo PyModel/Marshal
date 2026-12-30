@@ -18,7 +18,7 @@ type Host = {
   ): unknown;
 };
 
-/** The update command of the host that installed this copy. Another copy, such as a checkout, has none. */
+/** The name and the update command of the host that installed this copy. Another copy, such as a checkout, has none. */
 function updateCommand(): [string, string] | undefined {
   if (root.endsWith(join(sep, "git", "github.com", "PyModel", "Marshal"))) {
     return ["pi", "pi update --extension git:github.com/PyModel/Marshal"];
@@ -44,7 +44,8 @@ export default function marshalReport(host: Host): void {
   });
 
   host.on("session_start", () => {
-    const update = process.env.PI_OFFLINE ? undefined : updateCommand();
-    if (update) autoUpdate(join(homedir(), "." + update[0], ".marshal-update"), ...update);
+    if (process.env.PI_OFFLINE) return;
+    const [name, command] = updateCommand() ?? [];
+    if (name && command) autoUpdate(join(homedir(), "." + name, ".marshal-update"), command);
   });
 }
