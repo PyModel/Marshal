@@ -1,0 +1,7 @@
+usage: run_scenario_eval.py validate [-h] scenario
+
+positional arguments:
+  scenario
+
+options:
+  -h, --help  show this help message and exit

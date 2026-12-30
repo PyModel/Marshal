@@ -1,0 +1,25 @@
+{
+  "project":"firstmate",
+  "status":"needs attention",
+  "headline":"Stopped-order validation needs follow-up.",
+  "action":"No response requested. The staff-edit wait decision remains open to veto.",
+  "attention":[
+    {"title":"Stopped orders","id":"OW-1108","status":"19 cases","text":"17 expected failures after guard removal, 1 unexpected pass and 1 case that did not run on the first attempt."},
+    {"title":"G256","status":"unexpected pass","text":"The check passed after ORDER BY 1 was removed. The cause is unknown."},
+    {"title":"P50","status":"retry started","text":"A QEMU permission error on input.tar prevented the first run. The retry result is pending."}
+  ],
+  "updates":[
+    {"title":"Independent design review","id":"TMX-2963","status":"in review","text":"Structural check passed. Modeled same-account cycles fell from 6 to 0 across 113 shapes and 6,441 pairs."},
+    {"title":"Local checks","id":"OW-1556","status":"rerunning","text":"Three fault checks were corrected."},
+    {"title":"Builder handoff","id":"OW-1732","status":"note received","text":"The builder picked up the note."}
+  ],
+  "decisions":[{"title":"Staff-edit wait","status":"open to veto","text":"Accepted for review. A reconciler transaction lasting over five seconds may delay a concurrent staff edit."}],
+  "next":"After P50 finishes, send G256 and P50 to the builder in one triage request.",
+  "delivery":"No merge. GitHub copy loop running.",
+  "evidence":[
+    {"label":"Results","id":"OW-1108","target":"data/ms-posrail-b-q266-stopped-view/ow1108/241/272/unit/removal-again-ffbe4db5/results.tsv"},
+    {"label":"Contract","id":"TMX-2963","target":"data/ms-posrail-b-s2-dl-delivery-prep/order-474/534/contract.md"},
+    {"label":"Review record","id":"TMX-2963","target":"data/recovery-20261224/reviews/planb-dev3fix-design534-r1-f5c32f7f.md"},
+    {"label":"Handoff note","target":"data/restart-20261228/handoff.md"}
+  ]
+}

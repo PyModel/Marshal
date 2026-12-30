@@ -1,0 +1,7 @@
+usage: run_evals.py measure [-h] responses
+
+positional arguments:
+  responses
+
+options:
+  -h, --help  show this help message and exit

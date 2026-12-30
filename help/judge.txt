@@ -1,0 +1,25 @@
+usage: judge.py [-h] --responses RESPONSES [--cases CASES] [--rubric RUBRIC]
+                [--runner-config RUNNER_CONFIG] --runner RUNNER
+                [--conditions {baseline,candidate,comparator} [{baseline,candidate,comparator} ...]]
+                [--retries RETRIES] [--timeout-seconds TIMEOUT_SECONDS]
+                [--budget-usd BUDGET_USD] --output OUTPUT
+
+Blind-judge paired evaluation responses and emit scorable rows.
+
+options:
+  -h, --help            show this help message and exit
+  --responses RESPONSES
+  --cases CASES
+  --rubric RUBRIC
+  --runner-config RUNNER_CONFIG
+  --runner RUNNER
+  --conditions {baseline,candidate,comparator} [{baseline,candidate,comparator} ...]
+                        Conditions that every response group must contain
+                        (default: baseline candidate).
+  --retries RETRIES
+  --timeout-seconds TIMEOUT_SECONDS
+                        Limit for one agent call (default: 300).
+  --budget-usd BUDGET_USD
+                        Reported-cost cap for this judge run, at most 25
+                        (default: 25).
+  --output OUTPUT

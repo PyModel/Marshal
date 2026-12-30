@@ -1,0 +1,8 @@
+usage: marshal package-qoder-plugin [-h] [--output-dir OUTPUT_DIR]
+
+Build a Qoder-importable ZIP from the canonical plugin files.
+
+options:
+  -h, --help            show this help message and exit
+  --output-dir OUTPUT_DIR
+                        Output directory (default: <repo>/dist/qoder)

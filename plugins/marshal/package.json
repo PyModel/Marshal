@@ -1,0 +1,18 @@
+{
+  "name": "marshal",
+  "version": "0.1.0",
+  "description": "Shape output for a reader with ADHD: lead with the next action, number multi-step work, restate state across turns, suppress tangents, give specific time estimates, make wins visible.",
+  "author": "elkaix (PyModel LLC)",
+  "license": "MIT",
+  "homepage": "https://github.com/PyModel/Marshal",
+  "private": true,
+  "main": "./.opencode/plugins/marshal.mjs",
+  "keywords": ["pi-package"],
+  "omp": {
+    "extensions": ["./extensions/marshal.ts"]
+  },
+  "pi": {
+    "extensions": ["./extensions/marshal.ts"],
+    "skills": ["./skills"]
+  }
+}

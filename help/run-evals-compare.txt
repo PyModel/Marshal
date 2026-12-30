@@ -1,0 +1,7 @@
+usage: run_evals.py compare [-h] scores
+
+positional arguments:
+  scores
+
+options:
+  -h, --help  show this help message and exit
