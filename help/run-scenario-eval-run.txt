@@ -1,0 +1,15 @@
+usage: run_scenario_eval.py run [-h] --scenario SCENARIO
+                                --condition {baseline,candidate}
+                                [--condition-skill CONDITION_SKILL]
+                                --model MODEL [--trial TRIAL]
+                                --budget-usd BUDGET_USD --output OUTPUT
+
+options:
+  -h, --help            show this help message and exit
+  --scenario SCENARIO
+  --condition {baseline,candidate}
+  --condition-skill CONDITION_SKILL
+  --model MODEL
+  --trial TRIAL
+  --budget-usd BUDGET_USD
+  --output OUTPUT

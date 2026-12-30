@@ -1,0 +1,157 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    # Weekly, so a new stable Rust or a new advisory shows up without a push.
+    - cron: '23 6 * * 1'
+
+concurrency:
+  # A shared group can replace a pending run even when cancellation is disabled.
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.base_ref != 'main' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && (github.event_name != 'pull_request' || github.base_ref == 'main') }}
+
+permissions: {}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_NET_RETRY: "5"
+  CARGO_HTTP_TIMEOUT: "60"
+  CARGO_INCREMENTAL: "0"
+  RUST_BACKTRACE: "1"
+
+jobs:
+  test:
+    name: Test (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    # Above the sum of the step limits, so a step limit always fires first.
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # 1.101.0 is the pinned toolchain and the minimum supported Rust version.
+          - label: Linux
+            os: ubuntu-26.04
+            toolchain: "1.101.0"
+          - label: macOS
+            os: macos-26
+            toolchain: "1.101.0"
+          - label: Linux, stable Rust
+            os: ubuntu-26.04
+            toolchain: stable
+    env:
+      RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
+    steps:
+      - name: Checkout repository
+        timeout-minutes: 3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        timeout-minutes: 10
+        uses: ./.github/actions/setup-rust
+        with:
+          toolchain: ${{ matrix.toolchain }}
+          components: "clippy,rustfmt"
+          default: "true"
+
+      - name: Cache Cargo registry and build artifacts
+        timeout-minutes: 5
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          prefix-key: v1-ci-test
+
+      - name: Check formatting
+        timeout-minutes: 3
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        timeout-minutes: 10
+        run: cargo clippy --locked --all-features --all-targets -- -D warnings
+
+      - name: Test
+        timeout-minutes: 15
+        run: cargo test --locked --all-features --all-targets
+
+      - name: Build release binary
+        timeout-minutes: 10
+        run: cargo build --locked --release
+
+      - name: Validate evaluation cases and scenarios
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          set -euo pipefail
+          target/release/marshal run-evals validate
+          for case in plugins/marshal/evals/scenarios/*/case.jsonl; do
+            target/release/marshal run-scenario-eval validate "${case%/*}"
+          done
+
+      - name: Render the example reports
+        timeout-minutes: 2
+        shell: bash
+        run: |
+          set -euo pipefail
+          target/release/marshal report --plain --width 80 examples/stopped-orders.json
+          target/release/marshal report --check examples/stopped-orders.v1.json
+          target/release/marshal report --format markdown examples/stopped-orders.v1.json
+
+      - name: Install Node.js
+        timeout-minutes: 3
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Host installation tests
+        timeout-minutes: 5
+        run: node --test tests/*.test.mjs
+
+      - name: ShellCheck
+        if: runner.os == 'Linux'
+        timeout-minutes: 2
+        run: shellcheck tests/agy.sh
+
+      - name: Failure diagnostics
+        if: failure()
+        timeout-minutes: 2
+        shell: bash
+        env:
+          LABEL: ${{ matrix.label }}
+        run: |
+          {
+            echo "### Test (${LABEL}) failure diagnostics"
+            echo '```text'
+            uname -a || true
+            rustc --version || true
+            cargo --version || true
+            node --version || true
+            df -h . || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  dependencies:
+    name: Dependency policy
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        timeout-minutes: 3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check advisories, licenses and sources
+        timeout-minutes: 5
+        uses: EmbarkStudios/cargo-deny-action@44db170f6a7d12a6e90340e9e0fca1f650d34b14 # v2.0.15
+        with:
+          command: check advisories licenses sources

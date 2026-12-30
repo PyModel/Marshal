@@ -1,0 +1,42 @@
+/* Marshal brand primitives. Font files are loaded separately by the host. */
+:root {
+  --marshal-ink: #142321;
+  --marshal-teal: #087D68;
+  --marshal-paper: #F5F7F1;
+  --marshal-mint: #82EBC1;
+  --marshal-neutral: #58716A;
+  --marshal-border: #DCE6DF;
+  --marshal-font-sans: "Manrope", system-ui, sans-serif;
+  --marshal-font-mono: "DM Mono", ui-monospace, monospace;
+}
+
+/* Only elements using this class opt in to the themed surface. */
+.marshal-surface {
+  --marshal-background: var(--marshal-paper);
+  --marshal-text: var(--marshal-ink);
+  --marshal-accent: var(--marshal-teal);
+  --marshal-secondary: var(--marshal-neutral);
+  --marshal-divider: var(--marshal-border);
+  background-color: var(--marshal-background);
+  color: var(--marshal-text);
+  font-family: var(--marshal-font-sans);
+}
+
+@media (prefers-color-scheme: dark) {
+  .marshal-surface {
+    --marshal-background: var(--marshal-ink);
+    --marshal-text: var(--marshal-paper);
+    --marshal-accent: var(--marshal-mint);
+    --marshal-secondary: var(--marshal-border);
+    --marshal-divider: var(--marshal-neutral);
+  }
+}
+
+.marshal-surface a {
+  color: var(--marshal-accent);
+  text-decoration: underline;
+}
+
+.marshal-surface :where(code, pre, kbd, samp) {
+  font-family: var(--marshal-font-mono);
+}

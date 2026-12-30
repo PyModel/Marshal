@@ -1,0 +1,5 @@
+usage: run_evals.py validate [-h] [--cases CASES]
+
+options:
+  -h, --help     show this help message and exit
+  --cases CASES

@@ -1,0 +1,22 @@
+{
+  "name": "marshal",
+  "displayName": "Marshal",
+  "version": "0.1.0",
+  "description": "ADHD-friendly output shaping for Qoder: action first, numbered steps, no tangents, and visible progress.",
+  "author": {
+    "name": "elkaix",
+    "url": "https://github.com/PyModel/Marshal"
+  },
+  "homepage": "https://github.com/PyModel/Marshal",
+  "repository": "https://github.com/PyModel/Marshal",
+  "license": "MIT",
+  "keywords": [
+    "adhd",
+    "output-style",
+    "productivity",
+    "skills",
+    "qoder"
+  ],
+  "skills": "./skills/",
+  "hooks": "./hooks/hooks.json"
+}

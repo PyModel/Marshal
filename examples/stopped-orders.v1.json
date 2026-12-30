@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "kind": "final",
+  "state": "partial",
+  "project": "firstmate",
+  "summary": "Stopped-order validation needs follow-up.",
+  "user_action": {"kind": "optional", "request": "Veto the staff-edit wait decision if a delay of over five seconds is not acceptable."},
+  "items": [
+    {"section": "attention", "title": "G256", "status": "unexpected pass", "severity": "warning", "text": "The check still passed after ORDER BY 1 was removed. The cause is unknown."},
+    {"section": "attention", "title": "P50", "status": "retry started", "text": "A QEMU permission error on input.tar prevented the first run. The retry result is pending."},
+    {"section": "updates", "title": "Independent design review", "id": "TMX-2963", "status": "in review", "text": "Structural check passed. Modeled same-account cycles fell from 6 to 0 across 113 shapes and 6,441 pairs. The modeled result does not establish that the review passed."},
+    {"section": "decisions", "title": "Staff-edit wait", "status": "open to veto", "text": "Accepted for review. A reconciler transaction lasting over five seconds may delay a concurrent staff edit."}
+  ],
+  "checks": [
+    {"label": "Guard removal", "scope": "17 stopped-order cases", "attempt_id": "1", "required_for_completion": true, "expected": "fail", "observed": "fail", "expected_reason": "Each check fails once its guard is removed.", "observed_reason": "Each check failed on the removed guard.", "reason_confirmed": true, "evidence": ["OW-1108"]},
+    {"label": "G256", "attempt_id": "1", "required_for_completion": true, "expected": "fail", "observed": "pass"},
+    {"label": "P50", "attempt_id": "1", "required_for_completion": true, "expected": "fail", "observed": "not_run", "text": "Blocked by a QEMU permission error before execution."},
+    {"label": "P50", "attempt_id": "2", "required_for_completion": true, "expected": "fail", "observed": "running"}
+  ],
+  "tallies": [
+    {"label": "First attempt", "unit": "cases", "total": 19, "parts": [{"label": "expected failures", "count": 17}, {"label": "unexpected pass", "count": 1}, {"label": "not run", "count": 1}]}
+  ],
+  "next": {"owner": "agent", "action": "Send the G256 and P50 results to the builder in one triage request.", "dependency": "P50 retry finishes.", "status": "planned"},
+  "evidence": [
+    {"id": "OW-1108", "label": "Results", "target": "data/ms-posrail-b-q266-stopped-view/ow1108/241/272/unit/removal-again-ffbe4db5/results.tsv", "provenance": "tool"},
+    {"id": "TMX-2963", "label": "Contract", "target": "data/ms-posrail-b-s2-dl-delivery-prep/order-474/534/contract.md", "provenance": "agent"},
+    {"label": "Handoff note", "target": "data/restart-20261228/handoff.md"}
+  ]
+}

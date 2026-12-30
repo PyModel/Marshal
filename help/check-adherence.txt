@@ -1,0 +1,24 @@
+usage: check_adherence.py [-h] [--cases CASES] [--format {json,text}]
+                          [--standard {adhd,report}] [--strict]
+                          responses
+
+Check recorded evaluation responses against deterministic skill formatting
+rules.
+
+positional arguments:
+  responses             Path to recorded responses JSONL file.
+
+options:
+  -h, --help            show this help message and exit
+  --cases CASES         Optional eval cases JSONL file used to recognize long-
+                        form exemptions.
+  --format {json,text}  Output format (default: json).
+  --standard {adhd,report}
+                        Rules to check (default: adhd). adhd checks ADHD mode
+                        and skips turns after a stop phrase. report checks
+                        every turn against the Marshal reporting standard: no
+                        preamble or closing pleasantry, sections in order and
+                        not empty, one level of nested bullets, and no success
+                        claim that the verification results contradict.
+  --strict              Exit 1 when candidate (or sole condition) has any rule
+                        violation.

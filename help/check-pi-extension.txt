@@ -1,0 +1,7 @@
+usage: check_pi_extension.py [-h] [--runtime {pi,omp}]
+
+Smoke-test the marshal extension without a model request.
+
+options:
+  -h, --help          show this help message and exit
+  --runtime {pi,omp}  Agent runtime to exercise (default: pi)
