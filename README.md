@@ -51,7 +51,7 @@ The project in this example is invented. It shows the shape of a reply.
 
 ### Works with
 
-AGY, Codex, Claude Code, Pi, OMP and OpenCode. One command sets up all six.
+AGY, Codex, Claude Code, Pi, OMP and OpenCode. One command sets up the ones you use.
 
 ## Install
 
@@ -61,11 +61,19 @@ You need [Rust](https://www.rust-lang.org/tools/install) 1.101 or later and `cur
 cargo install --git https://github.com/PyModel/Marshal.git --branch main --locked && marshal setup
 ```
 
-Then restart your agent. That is all.
+Setup lists the coding agents that it finds and lets you pick. Then restart your agent.
+
+With Homebrew, once the first release is published:
+
+```sh
+brew install pymodel/tap/marshal && marshal setup
+```
 
 - **From a copy of this repository** · Run `cargo install --path . --locked && marshal setup`.
 - **Look before you change anything** · `marshal setup --preview` lists the changes and
   writes nothing.
+- **Pick the agents yourself** · `marshal setup --hosts codex,claude` installs for those two
+  only. Run it again with another list to change the set.
 - **Daily updates** · Setup adds a daily refresh of the rules, through launchd on macOS or a
   systemd user timer on Linux. `marshal setup --offline` skips it.
 - **AGY** · AGY also needs Node.js for its session hook.
@@ -96,6 +104,7 @@ See [reply modes in detail](docs/reply-modes.md).
 | `marshal setup` | Installs or updates the rules |
 | `marshal setup --preview` | Shows the changes first |
 | `marshal setup --mode verbose` | Changes the default mode |
+| `marshal setup --hosts codex,claude` | Chooses the agents |
 | `marshal setup --uninstall` | Removes Marshal again |
 | `marshal report FILE` | Prints a JSON report as text |
 | `marshal --help` | Lists every command |

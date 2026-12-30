@@ -10,6 +10,20 @@ Use Rust 1.101 or later. macOS needs a launchd GUI session. Linux needs a runnin
 user manager. The daily refresh uses curl. AGY uses Node.js for the SessionStart hook.
 For a machine without a scheduler, run `marshal setup --offline` after installing the binary.
 
+## Choose the agents
+
+- **First run in a terminal** · Setup lists the six agents and marks the ones it finds in
+  your home directory. Type numbers to switch them, `a` for all, `n` for none, then Enter.
+- **Without a terminal** · Setup installs for all six, as before.
+- **By option** · `marshal setup --hosts codex,claude` installs for exactly that set. On an
+  existing installation, an agent that you leave out is removed. Setup without the option
+  keeps the current set.
+- **Remove one agent** · `marshal setup --uninstall --hosts pi` removes Pi and keeps the rest.
+- **A conflict on one agent** · Setup names the agent and the remedy. Leave that agent out
+  with `--hosts` to install for the others.
+
+With Homebrew, `brew install pymodel/tap/marshal` installs the binary from a release.
+
 ## What changes
 
 Run `marshal setup --preview` for the exact list of proposed files. The installer uses
@@ -48,9 +62,9 @@ After `marshal setup`, the report rules are on by default in every new AGY sessi
 
 | Goal | Command | Effect |
 | --- | --- | --- |
-| Off, plugin kept | Delete `~/.gemini/antigravity-cli/.marshal-always` | No rules in new sessions. The `marshal-report` skill stays available by name. Setup manages this file, so `marshal manage-install status --agent agy --user` then reports drift. |
+| Off, plugin kept | Delete `~/.gemini/antigravity-cli/.marshal-always` | No rules in new sessions. The `marshal-report` skill stays available by name. Setup, the daily refresh and removal keep working, and they leave the rules off. Create the empty file again to turn them on. |
 | Off completely | `agy plugin disable marshal` | AGY loads no hook and no skill. `agy plugin enable marshal` turns it on again. |
-| Remove | `marshal setup --uninstall` | Removes Marshal from all six hosts, not only AGY. |
+| Remove | `marshal setup --uninstall` | Removes Marshal from every agent. Add `--hosts agy` to remove it from AGY only. |
 | Check | `marshal manage-install status --agent agy --user` | Compares the installed files with the manifest. |
 
 - A plugin installed with `agy plugin install` gets no flag file. The plugin and its skills

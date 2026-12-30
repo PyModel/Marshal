@@ -232,7 +232,8 @@ pub fn run(args: &[String]) -> Result<i32> {
         Ok(value) => value,
         Err(code) => return Ok(code),
     };
-    let rubric = fs::read_to_string(args.rubric)?;
+    let rubric = fs::read_to_string(&args.rubric)
+        .map_err(|error| evals::file_error(&args.rubric, &error))?;
     let rubric = rubric
         .split_once("<!-- judge:begin -->")
         .and_then(|(_, s)| s.split_once("<!-- judge:end -->"))
@@ -316,7 +317,8 @@ pub fn run(args: &[String]) -> Result<i32> {
     let mut dest = OpenOptions::new()
         .create(true)
         .append(true)
-        .open(args.output)?;
+        .open(&args.output)
+        .map_err(|error| evals::file_error(&args.output, &error))?;
     let boundary = uuid::Uuid::new_v4().to_string();
     for (key, group) in groups {
         let task = cases

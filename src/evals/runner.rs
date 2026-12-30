@@ -114,7 +114,8 @@ pub(super) fn generate(opts: Options) -> Result<i32> {
     let mut file = fs::OpenOptions::new()
         .create(true)
         .append(true)
-        .open(&opts.output)?;
+        .open(&opts.output)
+        .map_err(|error| super::file_error(&opts.output, &error))?;
     let timeout = Duration::from_secs(opts.timeout_seconds);
     for trial in 1..=opts.selection.trials {
         for case in &cases {

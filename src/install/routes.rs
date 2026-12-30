@@ -59,9 +59,23 @@ pub(super) fn custom_location(agent: &str) -> String {
         "antigravity" => &["GEMINI_CLI_HOME"],
         _ => &[],
     };
+    let home = env::var_os("HOME").map(std::path::PathBuf::from);
+    let standard = |key: &str| {
+        let dir = match key {
+            "XDG_CONFIG_HOME" => ".config",
+            "CODEX_HOME" => ".codex",
+            "CLAUDE_CONFIG_DIR" => ".claude",
+            _ => return None,
+        };
+        home.as_ref().map(|home| home.join(dir))
+    };
     keys.iter()
         .copied()
-        .filter(|key| env::var_os(key).is_some_and(|s| !s.is_empty()))
+        .filter(|key| {
+            env::var_os(key).is_some_and(|value| {
+                !value.is_empty() && standard(key).is_none_or(|dir| dir != *value)
+            })
+        })
         .collect::<Vec<_>>()
         .join(", ")
 }

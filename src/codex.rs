@@ -367,7 +367,13 @@ wire_api = "responses"
             bail!("TimeoutExpired: codex exec timed out after 45 seconds")
         }
         if let Some(stream) = accept(server)? {
-            requests.extend(respond(stream)?);
+            // A client that resets one connection must not end the check: the
+            // assertions below still decide the result.
+            match respond(stream) {
+                Ok(request) => requests.extend(request),
+                Err(error) if error.is::<std::io::Error>() => {}
+                Err(error) => return Err(error),
+            }
         }
         if let Some(status) = process.0.wait_timeout(Duration::from_millis(10))? {
             break status;
@@ -381,8 +387,7 @@ wire_api = "responses"
     let flag = if always_on { "True" } else { "False" };
     ensure!(
         status.success(),
-        "AssertionError: codex exec (always_on={flag}) failed ({}):\n{out}\n{err}",
-        status.code().context("codex exited on signal")?
+        "AssertionError: codex exec (always_on={flag}) failed ({status}):\n{out}\n{err}"
     );
     let combined = format!("{out}\n{err}").to_lowercase();
     for needle in ["hook failed", "invalid session start"] {

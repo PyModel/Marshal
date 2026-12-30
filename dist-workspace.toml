@@ -9,7 +9,10 @@ hosting = "github"
 # release-please creates the draft release and its tag; dist uploads to it and publishes it.
 create-release = false
 packages = ["marshal"]
-installers = ["shell"]
+installers = ["shell", "homebrew"]
+# homebrew-tap.yml copies the generated formula to this tap with pymodel-release-bot.
+tap = "PyModel/homebrew-tap"
+formula = "marshal"
 targets = [
   "aarch64-apple-darwin",
   "x86_64-apple-darwin",
