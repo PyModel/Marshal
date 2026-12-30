@@ -135,7 +135,7 @@ Check the draft in private against these points, then send only the reply.
 
 ### Verbose replies
 
-A verbose reply is complete and still easy to navigate. Before you write one, or a structured JSON report, read the full rules: load the `marshal-report` skill, or run `marshal report --instructions`. These points apply even when you cannot read them:
+A verbose reply is complete and still easy to navigate. Before you write one, or a structured JSON report, read the full rules: load the installed `marshal-report` skill. Only if you cannot load it, run `marshal report --instructions`, which prints the copy built into the command. These points apply even when you cannot read them:
 
 - **Order** · An overview of 100 to 180 words, a map of the main parts in three to six lines, one line on what you did, the findings, the explanation, the verification, and the reference lists last.
 - **One finding, one block** · A short heading, the observation in one plain sentence, the consequence or the next step in a second sentence, and the source on its own line.
