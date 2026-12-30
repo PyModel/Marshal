@@ -552,6 +552,19 @@ fn test_regressions(client: &mut RpcClient) -> Result<()> {
     Ok(())
 }
 
+/// The result of a probe step and of the host's shutdown. The step's error is the cause, so
+/// it comes first; a shutdown error alone still fails the check.
+fn finish<T>(result: Result<T>, closed: Result<()>) -> Result<T> {
+    match (result, closed) {
+        (Err(error), Err(close)) => {
+            Err(error.context(format!("The host also failed to shut down: {close:#}")))
+        }
+        (Err(error), Ok(())) => Err(error),
+        (Ok(_), Err(close)) => Err(close),
+        (Ok(value), Ok(())) => Ok(value),
+    }
+}
+
 pub fn run(args: &[String]) -> Result<i32> {
     let runtime = match parse_args(args) {
         Ok(Some(runtime)) => runtime,
@@ -597,13 +610,9 @@ pub fn run(args: &[String]) -> Result<i32> {
         deadline,
     )?;
     if matches!(runtime, Runtime::Omp) {
-        let result = test_omp(&mut client);
-        client.close()?;
-        result?;
+        finish(test_omp(&mut client), client.close())?;
     } else {
-        let result = test_pi(&mut client, &flag);
-        client.close()?;
-        result?;
+        finish(test_pi(&mut client, &flag), client.close())?;
 
         let regression = dir.join("regression-probe.ts");
         fs::write(&regression, REGRESSION_PROBE)?;
@@ -616,15 +625,16 @@ pub fn run(args: &[String]) -> Result<i32> {
                 .arg(regression),
             deadline,
         )?;
-        let result = test_regressions(&mut client);
-        client.close()?;
-        result?;
+        finish(test_regressions(&mut client), client.close())?;
 
         fs::File::create(dir.join(".marshal-always"))?;
         let mut client = RpcClient::open(&mut runtime.client(dir), deadline)?;
         let result = client.request("always-on", json!({"type":"get_state"}));
-        client.close()?;
-        ensure!(result?.has_active_status()?, "AssertionError");
+        let state = finish(result, client.close())?;
+        ensure!(
+            state.has_active_status()?,
+            "AssertionError: the always-on flag did not activate the mode"
+        );
     }
     println!("{name} extension smoke test passed");
     Ok(0)

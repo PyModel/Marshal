@@ -167,7 +167,8 @@ fn parse_response(output: &str, response_format: &str) -> Result<Reply> {
 
 impl Runner {
     pub(crate) fn load(config: &Path, name: &str) -> Result<Self> {
-        let config: Value = serde_json::from_str(&fs::read_to_string(config)?)?;
+        let text = fs::read_to_string(config).map_err(|error| file_error(config, &error))?;
+        let config: Value = serde_json::from_str(&text)?;
         let runner = config
             .get(name)
             .with_context(|| format!("Unknown runner: {name}"))?;

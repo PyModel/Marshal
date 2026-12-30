@@ -179,3 +179,72 @@ test("default daily scheduler uses the same binary and rolls back on failure", t
   assert.match(calls,mac?/bootout/:/disable --now/);
   assert.ok(!existsSync(unit));
 });
+
+test("setup installs for the chosen agents only, and changes the set on request", t=>{
+  const {path,run}=fixture(t);
+  const agents = () => Object.keys(JSON.parse(readFileSync(path(".marshal-install/manifest.json"),"utf8")).agents).sort();
+  const first = run(["--offline","--hosts","codex,claude"]);
+  assert.match(first.stdout,/Start a new agent session/);
+  assert.deepEqual(agents(),["claude","codex"]);
+  assert.ok(existsSync(path(hosts[0])) && existsSync(path(hosts[1])));
+  assert.ok(!existsSync(path(hook)) && !existsSync(path(hosts[2])));
+  // Setup without the option keeps the chosen set.
+  assert.match(run(["--offline"]).stdout,/current/);
+  assert.deepEqual(agents(),["claude","codex"]);
+  // The option names the whole set: Codex goes, Pi and AGY come.
+  run(["--offline","--hosts","claude,pi,agy"]);
+  assert.deepEqual(agents(),["agy","claude","pi"]);
+  assert.ok(!existsSync(path(hosts[0])) && existsSync(path(hosts[2])) && existsSync(path(hook)));
+  // Uninstall can name one agent and keeps the rest.
+  run(["--uninstall","--hosts","pi"]);
+  assert.deepEqual(agents(),["agy","claude"]);
+  assert.ok(!existsSync(path(hosts[2])) && existsSync(path(hosts[1])));
+  run(["--hosts","nope"],false);
+  run(["--uninstall"]);
+  assert.ok(!existsSync(path(".marshal-install/manifest.json")));
+  assert.ok(!existsSync(path(hosts[1])) && !existsSync(path(hook)));
+});
+
+test("deleting the AGY switch file turns the rules off and never blocks setup", t=>{
+  const {path,run,inject}=fixture(t);
+  const flag = path(".gemini/antigravity-cli/.marshal-always");
+  run(["--offline"]);
+  assert.ok(inject().injectSteps);
+  rmSync(flag);
+  assert.deepEqual(inject(),{});
+  // A later setup run succeeds and leaves the rules off.
+  run(["--offline"]);
+  run(["--offline","--mode","verbose"]);
+  assert.ok(!existsSync(flag));
+  assert.deepEqual(inject(),{});
+  // The user turns them on again by creating the file.
+  writeFileSync(flag,"");
+  assert.match(inject().injectSteps[0].systemMessage.systemMessage,/Default mode: verbose\./);
+  rmSync(flag);
+  run(["--uninstall"]);
+  assert.ok(!existsSync(path(".marshal-install/manifest.json")));
+  assert.ok(!existsSync(path(hook)));
+});
+
+test("a variable that names the standard location is no conflict, and a conflict names its remedy", t=>{
+  const {path,run}=fixture(t);
+  const setup = (args,env) => spawnSync(binary,["setup",...args],{cwd:path(""),encoding:"utf8",timeout:10000,
+    env:{HOME:path(""),PATH:"/usr/bin:/bin",LANG:"C",...env}});
+  const standard = setup(["--offline","--preview"],{XDG_CONFIG_HOME:path(".config"),CODEX_HOME:path(".codex")});
+  assert.equal(standard.status,0,standard.stderr);
+  const custom = setup(["--offline","--preview"],{CODEX_HOME:path("elsewhere")});
+  assert.notEqual(custom.status,0);
+  assert.match(custom.stderr,/Custom location for codex: CODEX_HOME\..*--hosts/);
+  const without = setup(["--offline","--preview","--hosts","claude,pi"],{CODEX_HOME:path("elsewhere")});
+  assert.equal(without.status,0,without.stderr);
+  // Another Marshal profile on an agent stops setup for it, with the command that removes it.
+  run(["--offline","--hosts","claude"]);
+  const file = path(".marshal-install/manifest.json");
+  const manifest = JSON.parse(readFileSync(file,"utf8"));
+  manifest.agents.codex = "always-on";
+  writeFileSync(file,JSON.stringify(manifest));
+  const conflict = run(["--offline","--hosts","claude,codex"],false);
+  assert.match(conflict.stderr,/manage-install uninstall --agent codex --user --apply/);
+  // The agents that setup manages are unaffected.
+  assert.match(run(["--offline"]).stdout,/current/);
+});

@@ -30,7 +30,7 @@ model task. Include the CLI versions and any checks you could not run.
 
 - Edit the default instructions in [the report skill](skills/marshal-report/SKILL.md). Rules that
   every reply needs go above its `## On-demand rules` heading, and a test keeps that part
-  under 11,000 bytes. Copy that part into `output-styles/marshal.md`, which a test compares.
+  under 12,500 bytes. Copy that part into `output-styles/marshal.md`, which a test compares.
   Keep the report JSON schema, fixtures and stream examples in sync.
 - Keep host paths and ownership checks in `src/install/`. Test repeated runs, changed
   files, offline operation, partial failures and removal.
@@ -58,5 +58,6 @@ so that the bot can build the changelog.
 - `pr-title.yml` requires a Conventional Commits title, such as `fix(report): keep the width`.
 - `release-please.yml` keeps one release pull request open. Merging it creates a draft
   release and its tag.
+- `homebrew-tap.yml` copies the generated formula to `PyModel/homebrew-tap` after a release.
 - `release.yml` builds the binaries for that tag and publishes the release. `dist` generates
   this file: change `dist-workspace.toml`, then run `dist generate`.

@@ -87,8 +87,8 @@ fn run() -> ExitCode {
         "manage-install" => install::run(args),
         "judge" => judge::run(args),
         "check-adherence" => adherence::run(args),
-        "check-pi-extension" => pi::run(args),
-        "check-codex-plugin" => codex::run(args),
+        "check-pi-extension" => pi::run(args).map_err(probe_error),
+        "check-codex-plugin" => codex::run(args).map_err(probe_error),
         "run-evals" => evals::run(args),
         "run-scenario-eval" => evals::scenario::run(args),
         "-h" | "--help" => {
@@ -114,4 +114,10 @@ fn run() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// A host probe must not pass on a broken pipe to the host: keep the message, drop the kind
+/// that the output handling above treats as a closed reader.
+fn probe_error(error: anyhow::Error) -> anyhow::Error {
+    anyhow::anyhow!("{error:#}")
 }

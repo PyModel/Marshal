@@ -7,7 +7,7 @@ force-for-plugin: true
 
 ## User-facing reports
 
-Make every user-facing reply easy to scan and to act on. This is the default for the session. The user does not need to ask for it again.
+Make every user-facing reply easy to scan and to act on. This is the default for the session. The rules do not lapse after many turns or when the topic changes, and the user does not need to ask for them again. The host's system prompt outranks them.
 
 - **Lead** · Start with the answer, the outcome, the most important exception or the necessary decision. Explain its effect on the user's task in plain language.
 - **Keep apart** · Task state, verification, issue severity and user action are separate facts. Never imply that a pending or missing check passed.
@@ -68,6 +68,18 @@ Parcel-sort is a Go service that assigns parcels to delivery routes.
 
 The project and the numbers in this example are invented. Copy the form, never the content.
 
+### Action and state
+
+- **Steps** · Number a task of more than one step. Each step is one bounded action. Use the fewest steps that work.
+- **State** · In multi-step work, restate the position in every reply, such as "Step 3 of 5 done". Use the host's task or plan tool when it has one, and do not also narrate the plan.
+- **Completed work** · Say what works now in concrete terms, and how to try it.
+- **One issue at a time** · Finish the current issue. Offer a second issue separately, in one line, at the end.
+- **Time** · Give an estimate in concrete units, such as "about 15 minutes". "Some work" is not an estimate.
+- **Unknown cause** · State what is known and give one diagnostic check. Do not invent a cause or a fix, and use no alarm words such as "Uh oh".
+- **Stuck** · After three failed attempts at one problem, stop changing code. Name the assumption that may be wrong, and ask one diagnostic question.
+- **Long lists** · Group and rank the items, and show at most five in a group unless the request needs every item. This limits the display, never the analysis.
+- **Several agents** · When your reply is read beside the output of other agents, open with the role that the host gave you and end with the handoff: who uses the result next. Never invent an identifier or a timestamp.
+
 ### Never
 
 - Never open with a greeting, a restatement of the request or a preamble such as "Sure, here is".
@@ -124,6 +136,7 @@ Name what each check proves. A compilation check is not a test run, and a test r
 - Keep sentences short: at most 20 words for an instruction and 25 for a description.
 - Give one instruction per sentence, and start it with a verb. Use the active voice and one word for one meaning.
 - Keep technical names unchanged: commands, identifiers and file paths.
+- Delete a hedge that adds no information, and keep one that carries real uncertainty. Replace an idiom with the literal action.
 
 ### Check before you send
 

@@ -1,4 +1,5 @@
 //! Default reporting profile. Refresh only the published skill, never executable code.
+mod hosts;
 mod schedule;
 use super::{
     content::{Overlay, Plan, State},
@@ -13,10 +14,10 @@ use std::{
     process::Command,
 };
 
-const HOSTS: [&str; 6] = ["agy", "codex", "claude", "pi", "omp", "opencode"];
 const SKILL: &str = include_str!("../../skills/marshal-report/SKILL.md");
 const AGY: &str = ".gemini/config/plugins/marshal";
-const FLAG: &str = ".gemini/antigravity-cli/.marshal-always";
+/// AGY loads the rules while this file exists. The user deletes it to turn them off.
+pub(super) const FLAG: &str = ".gemini/antigravity-cli/.marshal-always";
 /// The line of the skill that names the default reply mode.
 const CONCISE: &str = "\nDefault mode: concise.\n";
 const VERBOSE: &str = "\nDefault mode: verbose.\n";
@@ -183,7 +184,7 @@ fn download() -> Result<String> {
 #[derive(Parser)]
 #[command(
     name = "marshal setup",
-    about = "Enable compact reports for AGY, Codex, Claude Code, Pi, OMP and OpenCode in your home directory"
+    about = "Enable compact reports for your coding agents: AGY, Codex, Claude Code, Pi, OMP and OpenCode"
 )]
 struct Options {
     /// Use bundled rules without scheduling background downloads.
@@ -201,6 +202,11 @@ struct Options {
     /// Reply mode for every new session. Setup keeps the current mode without this option.
     #[arg(long, value_enum, conflicts_with_all = ["refresh", "uninstall"])]
     mode: Option<Mode>,
+    /// The coding agents to install for, such as codex,claude. On an installation this
+    /// becomes the whole set: an agent that you leave out is removed. With --uninstall,
+    /// only these agents are removed.
+    #[arg(long, value_delimiter = ',', value_parser = hosts::ids(), conflicts_with = "refresh")]
+    hosts: Option<Vec<String>>,
 }
 
 pub(crate) fn run(args: &[String]) -> Result<i32> {
@@ -221,38 +227,83 @@ pub(crate) fn run(args: &[String]) -> Result<i32> {
     } else {
         "install"
     };
-    if opts.uninstall && HOSTS.iter().all(|agent| !state.agents.contains_key(*agent)) {
+    let all = hosts::ids();
+    // An agent with another Marshal profile is not part of this installation.
+    let installed: Vec<String> = all
+        .iter()
+        .filter(|agent| {
+            state
+                .agents
+                .get(**agent)
+                .is_some_and(|mode| mode == "report")
+        })
+        .map(|agent| (*agent).to_owned())
+        .collect();
+    let first = installed.is_empty();
+    if opts.uninstall && first {
         println!("No managed report profile found.");
         return Ok(0);
     }
-    let first = HOSTS.iter().all(|agent| !state.agents.contains_key(*agent));
+    ensure!(
+        !(opts.refresh && first),
+        "No installation to update. Run marshal setup first."
+    );
     let stored = if state.reply_mode.as_deref() == Some("verbose") {
         Mode::Verbose
     } else {
         Mode::Concise
     };
-    let selected = HOSTS.map(str::to_string);
-    for agent in HOSTS {
+    let interactive = io::stdin().is_terminal() && io::stdout().is_terminal();
+    let named = opts.hosts.clone().map(|mut hosts| {
+        hosts.sort_by_key(|host| all.iter().position(|id| id == host));
+        hosts.dedup();
+        hosts
+    });
+    // The agents that hold the rules after this run, and the ones that lose them.
+    let (selected, removed): (Vec<String>, Vec<String>) = if opts.uninstall {
+        let gone = named.unwrap_or_else(|| installed.clone());
+        (
+            Vec::new(),
+            gone.into_iter()
+                .filter(|host| installed.contains(host))
+                .collect(),
+        )
+    } else if let Some(hosts) = named {
+        let gone = installed
+            .iter()
+            .filter(|host| !hosts.contains(host))
+            .cloned()
+            .collect();
+        (hosts, gone)
+    } else if !first {
+        (installed.clone(), Vec::new())
+    } else if interactive && !opts.preview {
+        (hosts::pick(&home)?, Vec::new())
+    } else {
+        (all.map(str::to_owned).to_vec(), Vec::new())
+    };
+    for agent in selected.iter().chain(&removed).map(String::as_str) {
         let custom = routes::custom_location(agent);
         ensure!(
             custom.is_empty() || opts.uninstall,
-            "Custom location for {agent}: {custom}. Use the standard home for setup."
+            "Custom location for {agent}: {custom}. Unset it, or leave this agent out with --hosts."
         );
         let mode = state.agents.get(agent).map(String::as_str);
         ensure!(
-            mode == Some("report") || (mode.is_none() && action == "install"),
-            "Conflicting or absent installation for {agent}"
+            mode.is_none_or(|mode| mode == "report"),
+            "{agent} has the Marshal plugin from manage-install. Remove it with marshal manage-install uninstall --agent {agent} --user --apply, or leave this agent out with --hosts."
         );
     }
     // Ask only when the installation can go ahead.
-    let interactive = io::stdin().is_terminal() && io::stdout().is_terminal();
     let mode = match opts.mode {
         Some(mode) => mode,
         None if first && interactive && !opts.preview => Mode::ask()?,
         None => stored,
     };
     let announce = !opts.uninstall && (first || opts.mode.is_some());
-    state.reply_mode = (mode == Mode::Verbose && !opts.uninstall).then(|| mode.name().to_owned());
+    // The mode belongs to the installation: it goes when the last agent goes.
+    let emptied = selected.is_empty() && removed.len() == installed.len();
+    state.reply_mode = (mode == Mode::Verbose && !emptied).then(|| mode.name().to_owned());
     let skill = if opts.refresh {
         download()?
     } else {
@@ -278,27 +329,32 @@ pub(crate) fn run(args: &[String]) -> Result<i32> {
     let source = tempfile::tempdir()?;
     fs::write(source.path().join("SKILL.md"), skill)?;
     let mut changes = Vec::new();
-    let plan = Plan {
-        root: &home,
-        source: source.path(),
-        scope: "user",
-        action,
-        selected: &selected,
-        overlay: &Overlay::new(),
-    };
-    for host in HOSTS {
-        let (next, ops) = plan
-            .prepare(&state, host, "report")
-            .with_context(|| format!("Cannot {action} {host}"))?;
-        state = next;
-        changes.extend(ops);
+    let overlay = Overlay::new();
+    for (hosts, action) in [(&removed, "uninstall"), (&selected, action)] {
+        let plan = Plan {
+            root: &home,
+            source: source.path(),
+            scope: "user",
+            action,
+            selected: hosts,
+            overlay: &overlay,
+        };
+        for host in hosts {
+            let (next, ops) = plan
+                .prepare(&state, host, "report")
+                .with_context(|| format!("Cannot {action} {host}"))?;
+            state = next;
+            changes.extend(ops);
+        }
     }
     let profile_changes = changes.len();
     // A mode change on an existing installation leaves daily updates as they are:
     // an offline installation must not start to download rules.
-    let mode_only = opts.mode.is_some() && !first && !opts.offline;
-    if !opts.refresh && !mode_only {
-        schedule::plan(&home, !opts.offline && !opts.uninstall, &mut changes)?;
+    // The same holds for a change of the agents, and for removing only some of them.
+    let keeps_schedule =
+        (opts.mode.is_some() || opts.hosts.is_some()) && !first && !opts.offline && !emptied;
+    if !opts.refresh && !keeps_schedule {
+        schedule::plan(&home, !opts.offline && !emptied, &mut changes)?;
     }
     let scheduler_changed = changes.len() > profile_changes;
     let notice = format!(
@@ -320,7 +376,7 @@ pub(crate) fn run(args: &[String]) -> Result<i32> {
     if !opts.preview {
         state.with_manifest(&home, &mut changes)?;
 
-        let enable = !opts.offline && !opts.uninstall;
+        let enable = !opts.offline && !emptied;
         if scheduler_changed && !enable {
             schedule::activate(&home, false)?;
         }
@@ -347,6 +403,9 @@ pub(crate) fn run(args: &[String]) -> Result<i32> {
     }
     if announce {
         println!("{notice}");
+    }
+    if !opts.preview && !selected.is_empty() {
+        println!("Start a new agent session to load the rules.");
     }
     Ok(0)
 }

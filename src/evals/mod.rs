@@ -48,7 +48,7 @@ pub(crate) fn read_jsonl(path: &Path) -> Result<Vec<Value>> {
     }
     Ok(rows)
 }
-fn file_error(path: &Path, error: &std::io::Error) -> anyhow::Error {
+pub(crate) fn file_error(path: &Path, error: &std::io::Error) -> anyhow::Error {
     let msg = error.to_string();
     if let Some(code) = error.raw_os_error() {
         let detail = msg.split(" (os error").next().unwrap_or(&msg);

@@ -495,7 +495,7 @@ fn every_host_gets_the_same_instructions() {
         .expect("on-demand heading");
     assert_eq!(core, body(style));
     // Every session pays for the core, so it stays small.
-    assert!(core.len() <= 11_000, "{} bytes", core.len());
+    assert!(core.len() <= 12_500, "{} bytes", core.len());
     assert!(core.contains("marshal report --instructions"));
     // Setup switches the mode by this one line, so it must exist exactly once.
     assert_eq!(skill.matches("\nDefault mode: concise.\n").count(), 1);
@@ -504,6 +504,7 @@ fn every_host_gets_the_same_instructions() {
         "### Concise replies",
         "### Verbose replies\n",
         "### Verbose replies in full\n",
+        "### Action and state",
         "### Never",
         "\n## On-demand rules\n",
         "### Empty, failed and stale results",

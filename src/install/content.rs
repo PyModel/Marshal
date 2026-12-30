@@ -464,6 +464,19 @@ impl Plan<'_> {
                 None => read(&path)?,
             };
             let record = state.resources.get(rel);
+            // The user deleted the file that turns AGY's rules on. That is their off switch:
+            // leave it off, and keep the record so that a later run does not turn it on.
+            if before.is_none() && record.is_some() && rel == super::setup::FLAG {
+                if !wanted.contains_key(rel)
+                    && let Some(resource) = next.resources.get_mut(rel)
+                {
+                    resource.owners.remove(agent);
+                    if resource.owners.is_empty() {
+                        next.resources.remove(rel);
+                    }
+                }
+                continue;
+            }
             if let Some(rec) = record {
                 rec.verify(before.as_deref())?;
             } else if before.is_some() && wanted[rel].0 == Kind::File {
