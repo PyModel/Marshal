@@ -298,3 +298,85 @@ done
     assert!(out.status.success(), "{out:?}");
     assert_eq!(out.stdout, b"pi extension smoke test passed\n");
 }
+
+/// An OMP stub that answers the whole probe, starts a child and then runs `ending` instead
+/// of exiting. It records its own PID, the child's PID and each SIGTERM beside itself.
+fn omp_that_lingers(dir: &Path, on_term: &str, ending: &str) -> Output {
+    smoke_in(
+        dir,
+        "check-pi-extension",
+        &["--runtime=omp"],
+        "omp",
+        &format!(
+            r#"
+echo '{{"type":"extension_ui_request","method":"setStatus","statusKey":"marshal","statusText":"ADHD ON"}}'
+echo '{{"type":"available_commands_update","commands":[{{"name":"marshal"}},{{"name":"skill:marshal"}}]}}'
+read -r line
+echo '{{"id":"new-session","success":true,"type":"response"}}'
+read -r line
+echo '{{"id":"messages-new-session","type":"response","data":{{"messages":[{{"customType":"marshal-rules"}}]}}}}'
+here="${{0%/*}}"
+echo $$ > "$here/pid"
+{on_term}
+sleep 60 &
+echo $! > "$here/child"
+{ending}
+"#
+        ),
+    )
+}
+
+#[test]
+fn a_host_that_outlives_its_input_is_asked_to_stop() {
+    // A handler that exits with 143, and no handler at all, so the host dies of the signal.
+    for (on_term, records_signal) in [
+        (r#"trap 'echo term > "$here/term"; exit 143' TERM"#, true),
+        ("", false),
+    ] {
+        let tmp = tempfile::tempdir().unwrap();
+        let out = omp_that_lingers(tmp.path(), on_term, "wait");
+        assert!(out.status.success(), "{out:?}");
+        assert_eq!(out.stdout, b"omp extension smoke test passed\n");
+        assert_eq!(tmp.path().join("term").exists(), records_signal);
+        assert_stopped(&tmp.path().join("pid"));
+        assert_stopped(&tmp.path().join("child"));
+    }
+}
+
+#[test]
+fn a_host_that_ignores_the_stop_request_fails_the_check() {
+    let tmp = tempfile::tempdir().unwrap();
+    let out = omp_that_lingers(
+        tmp.path(),
+        r#"trap 'echo term > "$here/term"' TERM"#,
+        "wait || true\nwait || true",
+    );
+    assert_eq!(out.status.code(), Some(1), "{out:?}");
+    assert!(
+        String::from_utf8_lossy(&out.stderr)
+            .contains("Agent RPC did not exit within 10 seconds of the end of its input"),
+        "{out:?}"
+    );
+    assert!(tmp.path().join("term").exists(), "the host got no SIGTERM");
+    assert_stopped(&tmp.path().join("pid"));
+    assert_stopped(&tmp.path().join("child"));
+}
+
+#[test]
+fn a_failed_expectation_names_itself() {
+    let out = smoke(
+        "check-pi-extension",
+        &["--runtime=omp"],
+        "omp",
+        r#"
+echo '{"type":"available_commands_update","commands":[{"name":"marshal"}]}'
+read -r line
+"#,
+    );
+    assert_eq!(out.status.code(), Some(1), "{out:?}");
+    assert!(
+        String::from_utf8_lossy(&out.stderr)
+            .contains("AssertionError: the command skill:marshal is not registered"),
+        "{out:?}"
+    );
+}

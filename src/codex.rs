@@ -135,38 +135,28 @@ pub(super) fn isolated_command(name: &str, home: &Path) -> Command {
     cmd
 }
 
-/// A child whose descendants also stop when the value is dropped.
-pub(super) struct ProcessGroup(pub(super) Child);
+/// A child whose descendants also stop when the value is dropped, or when marshal itself
+/// is interrupted.
+pub(super) struct ProcessGroup(crate::evals::process::Group);
 
 impl ProcessGroup {
     pub(super) fn spawn(cmd: &mut Command) -> Result<Self> {
-        #[cfg(unix)]
-        std::os::unix::process::CommandExt::process_group(cmd, 0);
-        cmd.spawn().map(Self).map_err(|e| {
-            if e.kind() == std::io::ErrorKind::NotFound {
-                anyhow::anyhow!(
-                    "RuntimeError: {} executable is not available",
-                    cmd.get_program().to_string_lossy()
-                )
-            } else {
-                e.into()
-            }
-        })
+        crate::evals::process::Group::spawn(cmd)
+            .map(Self)
+            .map_err(|e| {
+                if e.kind() == std::io::ErrorKind::NotFound {
+                    anyhow::anyhow!(
+                        "RuntimeError: {} executable is not available",
+                        cmd.get_program().to_string_lossy()
+                    )
+                } else {
+                    e.into()
+                }
+            })
     }
-}
 
-impl Drop for ProcessGroup {
-    fn drop(&mut self) {
-        // The group outlives its leader, so signal it even after the leader has exited.
-        #[cfg(unix)]
-        let _ = Command::new("kill")
-            .args(["-KILL", "--", &format!("-{}", self.0.id())])
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
-        let _ = self.0.kill();
-        let _ = self.0.wait();
+    pub(super) fn child(&mut self) -> &mut Child {
+        self.0.child()
     }
 }
 
@@ -181,7 +171,7 @@ pub(super) fn run_bounded(
         .stdout(streams[0].try_clone()?)
         .stderr(streams[1].try_clone()?);
     let mut process = ProcessGroup::spawn(cmd)?;
-    let status = process.0.wait_timeout(limit)?.with_context(|| {
+    let status = process.child().wait_timeout(limit)?.with_context(|| {
         format!(
             "TimeoutExpired: {} timed out after {} seconds",
             cmd.get_program().to_string_lossy(),
@@ -375,7 +365,7 @@ wire_api = "responses"
                 Err(error) => return Err(error),
             }
         }
-        if let Some(status) = process.0.wait_timeout(Duration::from_millis(10))? {
+        if let Some(status) = process.child().wait_timeout(Duration::from_millis(10))? {
             break status;
         }
     };
