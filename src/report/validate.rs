@@ -17,7 +17,9 @@ fn blank(text: &str) -> bool {
 pub(super) fn outcome(expected: Expected, observed: Observed, verified: bool) -> &'static str {
     match (expected, observed) {
         (_, Observed::Running) => "is still running",
+        (_, Observed::Blocked) => "is blocked",
         (_, Observed::NotRun) => "did not run",
+        (_, Observed::Stale) => "has a result for an earlier revision",
         (_, Observed::Unknown) => "has an unknown result",
         (Expected::Pass, Observed::Pass) => "passed",
         (Expected::Pass, Observed::Fail) => "failed",

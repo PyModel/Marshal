@@ -712,3 +712,15 @@ fn a_reader_that_closes_the_pipe_is_not_a_crash() {
     assert_eq!(out.status.code(), Some(0), "{out:?}");
     assert!(out.stderr.is_empty(), "{out:?}");
 }
+
+#[test]
+fn status_covers_the_agy_plugin_of_setup() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = invoke(dir.path(), &["status", "--agent", "agy", "--user"]);
+    assert_eq!(out.status.code(), Some(0), "{out:?}");
+    assert!(
+        String::from_utf8(out.stdout)
+            .unwrap()
+            .contains("agy: not managed")
+    );
+}

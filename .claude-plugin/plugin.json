@@ -1,6 +1,6 @@
 {
   "name": "marshal",
-  "version": "0.5.0",
+  "version": "0.1.0",
   "description": "Clear, hierarchical and reliable coding-agent reports by default: outcome first, scoped verification, explicit user actions.",
   "author": {
     "name": "elkaix",

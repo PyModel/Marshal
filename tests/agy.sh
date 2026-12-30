@@ -49,7 +49,7 @@ flag="$HOME/.gemini/antigravity-cli/.marshal-always"
 touch "$flag"
 node "$hook" <<< '{}' | node -e '
   const data = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
-  const message = data.injectSteps[0].userMessage;
+  const message = data.injectSteps[0].systemMessage.systemMessage;
   if (!message.includes("User-facing reports") || message.includes("name: marshal-report")) process.exit(1);
 '
 mv "$flag" "$HOME/flag.off"

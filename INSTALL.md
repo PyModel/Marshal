@@ -36,6 +36,29 @@ The default profile shapes public replies. To get the terminal colors, hanging i
 activity controls, pipe structured agent output to `marshal report`. The host controls its own
 tool rows. Inspect [the input example](examples/stopped-orders.json) for the JSON structure.
 
+## AGY activation
+
+After `marshal setup`, the report rules are on by default in every new AGY session.
+
+1. Setup copies the plugin to `~/.gemini/config/plugins/marshal` and creates an empty flag
+   file, `~/.gemini/antigravity-cli/.marshal-always`.
+2. AGY runs the plugin's `SessionStart` hook at the start of each session.
+3. The hook looks for the flag file. If the file exists, the hook adds the `marshal-report`
+   rules to the session as a system message. If not, the hook adds nothing.
+
+| Goal | Command | Effect |
+| --- | --- | --- |
+| Off, plugin kept | Delete `~/.gemini/antigravity-cli/.marshal-always` | No rules in new sessions. The `marshal-report` skill stays available by name. Setup manages this file, so `marshal manage-install status --agent agy --user` then reports drift. |
+| Off completely | `agy plugin disable marshal` | AGY loads no hook and no skill. `agy plugin enable marshal` turns it on again. |
+| Remove | `marshal setup --uninstall` | Removes Marshal from all six hosts, not only AGY. |
+| Check | `marshal manage-install status --agent agy --user` | Compares the installed files with the manifest. |
+
+- A plugin installed with `agy plugin install` gets no flag file. The plugin and its skills
+  load, but the rules are not added by default. Create the flag file to turn them on.
+- A change applies to new sessions only. A session keeps the rules it started with, and no
+  command inside a session removes them.
+- The hook needs Node.js. Without it the hook cannot run, so no rules are added.
+
 ## Updates and removal
 
 - **Daily** · A user LaunchAgent or systemd timer runs the installed executable with

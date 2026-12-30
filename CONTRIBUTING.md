@@ -40,3 +40,12 @@ model task. Include the CLI versions and any checks you could not run.
 Open a focused pull request with the problem, solution and verification. Explain any
 configuration, permission or compatibility impact. Use your own Git identity. See the
 [MIT license](LICENSE) and [security reporting instructions](SECURITY.md).
+
+## Releases
+
+A release bot (release-please) opens a release pull request after changes reach main.
+Every release raises the minor version: 0.1.0, 0.2.0, and later 0.99.0, 0.100.0. The
+major and patch numbers do not change. Merging the release pull request creates the tag
+and the GitHub release. The bot updates Cargo.toml, Cargo.lock and every plugin manifest,
+so do not edit a version number by hand. Use Conventional Commits titles (feat:, fix:)
+so that the bot can build the changelog.

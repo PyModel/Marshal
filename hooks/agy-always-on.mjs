@@ -1,4 +1,5 @@
-// Antigravity's SessionStart expects JSON rather than Claude's plain text.
+// Antigravity reads JSON from a SessionStart hook. A system message keeps the rules out of the
+// user turn: a user message would follow the first prompt and compete with it as a request.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -12,7 +13,7 @@ try {
     const body = fs.readFileSync(skill, "utf8")
       .replace(/^---[^\S\r\n]*\r?\n[\s\S]*?\r?\n---[^\S\r\n]*(?:\r?\n|$)/, "")
       .replace(/(?:\r?\n)+$/, "");
-    result = { injectSteps: [{ userMessage: `Marshal reporting is enabled for this session. Use the following format for public work updates.\n\n${body}\n` }] };
+    result = { injectSteps: [{ systemMessage: { systemMessage: `Marshal reporting is enabled for this session. Use the following format for every user-facing reply.\n\n${body}\n` } }] };
   }
 } catch {
   // A missing flag, skill, or inaccessible file must not block the session.

@@ -43,7 +43,7 @@ test("enable six hosts, refresh, preserve user instructions and uninstall", t=>{
   run(["--offline","--preview"]);
   assert.ok(!existsSync(path(hook)));
   run(["--offline"]);
-  assert.match(inject().injectSteps[0].userMessage,/User-facing reports/);
+  assert.match(inject().injectSteps[0].systemMessage.systemMessage,/User-facing reports/);
   assert.match(run(["--offline"]).stdout,/current/);
   for (const file of hosts) {
     const content = readFileSync(path(file),"utf8");
@@ -59,7 +59,7 @@ test("enable six hosts, refresh, preserve user instructions and uninstall", t=>{
   writeFileSync(path("next"),updated);
   stub("curl",'cat "$HOME/next"');
   run(["--refresh"]);
-  assert.match(inject().injectSteps[0].userMessage,/New report rule/);
+  assert.match(inject().injectSteps[0].systemMessage.systemMessage,/New report rule/);
   for (const file of hosts) assert.match(readFileSync(path(file),"utf8"),/New report rule/);
   run(["--uninstall"]);
   run(["--uninstall"]);

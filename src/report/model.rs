@@ -47,7 +47,9 @@ words!(Observed {
     Pass,
     Fail,
     Running,
+    Blocked,
     NotRun,
+    Stale,
     Unknown,
 });
 words!(ActionKind {

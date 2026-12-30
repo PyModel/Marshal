@@ -8,7 +8,10 @@ fn qoder_zip_contains_manifest_and_canonical_skill() -> anyhow::Result<()> {
         .arg(dir.path())
         .output()?;
     assert!(result.status.success(), "{result:?}");
-    let path = dir.path().canonicalize()?.join("marshal-0.5.0.zip");
+    let path =
+        dir.path()
+            .canonicalize()?
+            .join(concat!("marshal-", env!("CARGO_PKG_VERSION"), ".zip"));
     assert_eq!(
         String::from_utf8(result.stdout)?,
         format!("{}\n", path.display())
@@ -59,7 +62,15 @@ fn copied_binary_uses_embedded_assets_and_keeps_outputs() -> anyhow::Result<()> 
         assert!(result.status.success(), "{result:?}");
         assert!(!result.stdout.is_empty());
     }
-    assert!(dir.path().join("dist/qoder/marshal-0.5.0.zip").is_file());
+    assert!(
+        dir.path()
+            .join(concat!(
+                "dist/qoder/marshal-",
+                env!("CARGO_PKG_VERSION"),
+                ".zip"
+            ))
+            .is_file()
+    );
     assert_eq!(fs::read_dir(dir.path())?.count(), 2);
     Ok(())
 }

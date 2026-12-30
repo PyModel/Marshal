@@ -341,7 +341,8 @@ fn colliding_artifact_names_stay_distinct_with_exact_targets() -> Result<()> {
         report
             .contains("\n  runs/a/a-very-long-directory-name-that-exceeds-the-line/results.tsv\n")
     );
-    assert!(report.contains("\n  runs/b/results.tsv\n"));
+    // A short target shares the line with its label and stays whole.
+    assert!(report.contains("results.tsv [2] · runs/b/results.tsv\n"));
     Ok(())
 }
 
@@ -488,4 +489,141 @@ fn every_host_gets_the_same_instructions() {
     assert_eq!(body(skill), body(style));
     assert!(style.contains("\nforce-for-plugin: true\n"));
     assert!(style.contains("\nkeep-coding-instructions: true\n"));
+}
+
+#[test]
+fn blocked_and_stale_checks_are_not_passing_evidence() -> Result<()> {
+    let report = r#"{"schema_version":1,"kind":"final","state":"succeeded","summary":"Done.",
+        "checks":[{"label":"Unit tests","expected":"pass","observed":"stale","required_for_completion":true},
+                  {"label":"Deploy probe","expected":"pass","observed":"blocked","required_for_completion":false}]}"#;
+    let out = render(report, &["--plain", "--width", "80"])?;
+    assert!(out.contains("CONFLICT"), "{out}");
+    assert!(out.contains("STALE") && out.contains("BLOCKED"), "{out}");
+    Ok(())
+}
+
+fn file(name: &str, args: &[&str]) -> Result<String> {
+    let path = format!("{}/examples/{name}", env!("CARGO_MANIFEST_DIR"));
+    let output = Command::new(env!("CARGO_BIN_EXE_marshal"))
+        .arg("report")
+        .arg(&path)
+        .args(args)
+        .env_remove("NO_COLOR")
+        .output()?;
+    assert!(output.status.success(), "{output:?}");
+    Ok(String::from_utf8(output.stdout)?)
+}
+
+#[test]
+fn a_dense_inspection_gets_a_compact_first_view() -> Result<()> {
+    let compact = file("repository-inspection.v1.json", &["--width", "80"])?;
+    // An ordinary overview fits in about 15 to 25 rendered lines at 80 columns.
+    // Exact targets follow the rule line, because redirected text has no details view.
+    let lines = compact
+        .lines()
+        .take_while(|line| !line.starts_with("----"))
+        .count();
+    assert!(lines <= 25, "{lines} lines:\n{compact}");
+    assert!(compact.lines().count() <= 32, "{compact}");
+    let words = flat(&compact);
+    // Responsibilities and findings, not the inventory.
+    assert!(words.contains("6 default hosts") && words.contains("16 agent IDs"));
+    assert!(words.contains("not tested runtime support"));
+    assert!(!compact.contains("install/routes.rs") && !compact.contains("Requested tree"));
+    assert!(compact.contains("Use --details to show them."));
+    // A compilation check is not a test run.
+    assert!(compact.contains("compilation only · PASSED"));
+    assert!(compact.contains("Tests, full CI and live host behavior · NOT RUN"));
+    // The same basename with two targets stays unambiguous; a repeated reference is shown once.
+    assert!(compact.contains("src/report/mod.rs") && compact.contains("src/install/mod.rs"));
+    assert_eq!(compact.matches("docs/handoff.md").count(), 1);
+    Ok(())
+}
+
+#[test]
+fn the_full_view_keeps_the_requested_tree_and_check_context() -> Result<()> {
+    let full = file(
+        "repository-inspection.v1.json",
+        &["--width", "80", "--details"],
+    )?;
+    for entry in [
+        "src/",
+        "  install/routes.rs",
+        "  report/validate.rs",
+        "plugins/marshal/hooks/always-on.mjs",
+        "tests/hosts.test.mjs",
+        "main at edc9bb7, with uncommitted changes",
+        "cargo check --locked --all-features --all-targets",
+        "Evidence: Check output",
+    ] {
+        assert!(full.contains(entry), "{entry} missing:\n{full}");
+    }
+    assert!(!full.contains("Use --details"));
+    Ok(())
+}
+
+#[test]
+fn details_stay_inline_when_no_details_view_can_show_them() -> Result<()> {
+    // Input from a pipe cannot be rendered again, so a hidden layer would be lost.
+    let fixture = include_str!("../../examples/repository-inspection.v1.json");
+    let piped = render(fixture, &["--width", "80"])?;
+    assert!(piped.contains("  install/routes.rs") && !piped.contains("Use --details"));
+    Ok(())
+}
+
+#[test]
+fn the_compact_view_shows_reasons_only_while_a_detection_is_unverified() -> Result<()> {
+    let compact = file("stopped-orders.v1.json", &["--width", "80"])?;
+    assert!(compact.contains("FAILED AS EXPECTED") && !compact.contains("Expected reason"));
+    // Two attempts of one check stay distinct on their result lines.
+    assert!(compact.contains("P50 · NOT RUN · Attempt 1"));
+    assert!(compact.contains("P50 · RUNNING · Attempt 2"));
+    let full = file("stopped-orders.v1.json", &["--width", "80", "--details"])?;
+    assert!(full.contains("Expected reason: Each check fails once its guard is removed."));
+    assert!(full.contains("Observed reason:") && full.contains("Evidence: Results · OW-1108"));
+    assert!(compact.lines().count() < full.lines().count());
+    Ok(())
+}
+
+#[test]
+fn prose_wraps_at_88_columns_without_an_explicit_width() -> Result<()> {
+    let long = "word ".repeat(80);
+    let report = format!(
+        r#"{{"schema_version":1,"kind":"answer","summary":"Done.","items":[{{"section":"answer","text":"{}"}}]}}"#,
+        long.trim()
+    );
+    let default = render(&report, &[])?;
+    let widest = default
+        .lines()
+        .map(UnicodeWidthStr::width)
+        .max()
+        .unwrap_or(0);
+    assert!((80..=88).contains(&widest), "{widest}");
+    // An explicit width is still honored.
+    let wide = render(&report, &["--width", "120"])?;
+    assert!(wide.lines().map(UnicodeWidthStr::width).max().unwrap_or(0) > 100);
+    Ok(())
+}
+
+#[test]
+fn compact_snapshot_of_the_guard_removal_report() -> Result<()> {
+    let compact = file("stopped-orders.v1.json", &["--width", "80"])?;
+    let verification: Vec<&str> = compact
+        .lines()
+        .skip_while(|line| *line != "Verification")
+        .take_while(|line| !line.is_empty())
+        .collect();
+    assert_eq!(
+        verification,
+        [
+            "Verification",
+            "- Guard removal · 17 stopped-order cases · FAILED AS EXPECTED",
+            "- G256 · UNEXPECTED PASS",
+            "- P50 · NOT RUN · Attempt 1",
+            "  Blocked by a QEMU permission error before execution.",
+            "- P50 · RUNNING · Attempt 2",
+            "- First attempt: 19 cases = 17 expected failures + 1 unexpected pass + 1 not run",
+        ]
+    );
+    Ok(())
 }

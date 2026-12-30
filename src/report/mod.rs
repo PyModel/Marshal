@@ -30,6 +30,9 @@ enum Format {
     Markdown,
 }
 
+/// The default width of wrapped prose, in display columns.
+const PROSE: u16 = 88;
+
 #[derive(Parser)]
 #[command(
     name = "marshal report",
@@ -324,6 +327,8 @@ fn single(text: &str, opts: &Options, page: &Page, out: &mut impl Write) -> Resu
     let view = View {
         details: opts.details,
         redirected: !page.terminal,
+        recoverable: opts.file.as_os_str() != "-",
+        width: page.width,
     };
     let structured = text.trim_start().starts_with(['{', '[']);
     let (blocks, findings, value) = match serde_json::from_str::<Value>(text) {
@@ -429,10 +434,10 @@ pub fn run(args: &[String]) -> Result<i32> {
     } else {
         Depth::Ansi256
     };
-    let columns = opts
-        .width
-        .or_else(|| terminal_size::terminal_size_of(io::stdout()).map(|(w, _)| w.0))
-        .unwrap_or(96);
+    // Long lines are hard to read: without an explicit width, prose stops at 88 columns.
+    let columns = opts.width.unwrap_or_else(|| {
+        terminal_size::terminal_size_of(io::stdout()).map_or(PROSE, |(w, _)| w.0.min(PROSE))
+    });
     let page = Page {
         width: usize::from(columns).clamp(12, 120),
         terminal,
@@ -458,6 +463,8 @@ pub fn run(args: &[String]) -> Result<i32> {
             view: View {
                 details: opts.details,
                 redirected: !terminal,
+                recoverable: opts.file.as_os_str() != "-" || opts.export.is_some(),
+                width: page.width,
             },
             out: &mut out,
             export: opts.export.as_deref().map(Export::create).transpose()?,

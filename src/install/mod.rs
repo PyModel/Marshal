@@ -220,7 +220,12 @@ fn parse<'a>(action: &'a str, args: &'a [String]) -> Result<Request<'a>> {
         match flag {
             "--agent" => {
                 let agent = value()?;
-                choice(agent, &agents())?;
+                let mut choices = agents();
+                if action == "status" {
+                    // Only marshal setup installs the AGY plugin, but status must cover it.
+                    choices.push("agy");
+                }
+                choice(agent, &choices)?;
                 if !request.agents.iter().any(|a| a == agent) {
                     request.agents.push(agent.to_owned());
                 }

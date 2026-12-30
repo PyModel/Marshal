@@ -6,11 +6,23 @@ use super::model::{
 };
 use super::validate::Findings;
 use serde_json::Value;
+use unicode_width::UnicodeWidthStr;
 
 pub(super) struct View {
     pub details: bool,
     /// Exact targets are always listed when a reader cannot open a details view.
     pub redirected: bool,
+    /// The input stays on disk, so the reader can ask for the details again.
+    pub recoverable: bool,
+    /// Display columns of the page.
+    pub width: usize,
+}
+
+impl View {
+    /// The first view selects; the full view keeps every supplied fact.
+    fn full(&self) -> bool {
+        self.details
+    }
 }
 
 fn state_label(state: State) -> (&'static str, Tone) {
@@ -29,7 +41,9 @@ fn state_label(state: State) -> (&'static str, Tone) {
 fn check_label(check: &Check) -> (&'static str, Tone) {
     match (check.expected, check.observed) {
         (_, Observed::Running) => ("RUNNING", Tone::Active),
+        (_, Observed::Blocked) => ("BLOCKED", Tone::Warn),
         (_, Observed::NotRun) => ("NOT RUN", Tone::Warn),
+        (_, Observed::Stale) => ("STALE", Tone::Warn),
         (_, Observed::Unknown) => ("RESULT UNKNOWN", Tone::Warn),
         (Expected::Pass, Observed::Pass) => ("PASSED", Tone::Good),
         (Expected::Pass, Observed::Fail) => ("FAILED", Tone::Bad),
@@ -52,6 +66,16 @@ fn heading(section: Section) -> &'static str {
     }
 }
 
+/// A reference that repeats an earlier one exactly is shown once.
+fn repeated(report: &Report, index: usize) -> bool {
+    let entry = &report.evidence[index];
+    report.evidence[..index].iter().any(|earlier| {
+        earlier.label.trim() == entry.label.trim()
+            && earlier.id == entry.id
+            && earlier.target == entry.target
+    })
+}
+
 fn labels(report: &Report) -> Vec<String> {
     report
         .evidence
@@ -66,7 +90,12 @@ fn labels(report: &Report) -> Vec<String> {
             let twins = report
                 .evidence
                 .iter()
-                .filter(|other| other.label.trim() == entry.label.trim() && other.id == entry.id)
+                .enumerate()
+                .filter(|(other_index, other)| {
+                    other.label.trim() == entry.label.trim()
+                        && other.id == entry.id
+                        && !repeated(report, *other_index)
+                })
                 .count();
             if twins > 1 {
                 label.push_str(&format!(" [{}]", index + 1));
@@ -104,6 +133,7 @@ fn item_block(report: &Report, names: &[String], item: &Item, view: &View) -> Bl
         Some(Severity::Warning) => "WARNING".into(),
         _ => String::new(),
     };
+    let plain = word.is_empty();
     if !word.is_empty() {
         // The separator keeps the label distinct from the title without color.
         if !spans.is_empty() {
@@ -119,17 +149,25 @@ fn item_block(report: &Report, names: &[String], item: &Item, view: &View) -> Bl
         if !rest.trim().is_empty() {
             body.push((rest.to_owned(), Style::Text));
         }
+    } else if plain && item.id.trim().is_empty() && !item.text.trim().contains('\n') {
+        // A short label and its point read as one bullet.
+        if !item.text.trim().is_empty() {
+            spans.push(span("·", Style::Muted));
+            spans.push(span(item.text.trim(), Style::Text));
+        }
     } else if !item.text.trim().is_empty() {
         body.push((item.text.clone(), Style::Text));
     }
     if view.details && !item.detail.trim().is_empty() {
         body.push((item.detail.clone(), Style::Muted));
     }
-    body.extend(cited(report, names, &item.evidence));
+    if view.full() {
+        body.extend(cited(report, names, &item.evidence));
+    }
     Block::Bullet(spans, body)
 }
 
-fn check_block(report: &Report, names: &[String], check: &Check) -> Block {
+fn check_block(report: &Report, names: &[String], check: &Check, view: &View) -> Block {
     let (label, tone) = check_label(check);
     let mut spans = vec![span(check.label.as_str(), Style::Title)];
     if !check.scope.trim().is_empty() {
@@ -137,6 +175,15 @@ fn check_block(report: &Report, names: &[String], check: &Check) -> Block {
     }
     spans.push(span("·", Style::Muted));
     spans.push(span(label, Style::Status(tone)));
+    // The attempt stays on the result line, so two attempts of one check cannot be confused.
+    let attempt = check.attempt_id.trim();
+    let retried = report
+        .checks
+        .iter()
+        .any(|other| other.label == check.label && other.attempt_id.trim() != attempt);
+    if !attempt.is_empty() && (retried || view.full()) {
+        spans.push(span(format!("· Attempt {attempt}"), Style::Muted));
+    }
     let mut body = Vec::new();
     if !check.text.trim().is_empty() {
         body.push((check.text.clone(), Style::Text));
@@ -148,9 +195,10 @@ fn check_block(report: &Report, names: &[String], check: &Check) -> Block {
         ("Observed reason", &check.observed_reason),
     ] {
         let reason = reason.trim();
-        if !reason.is_empty() {
+        // The label already says that a verified detection failed as expected.
+        if !reason.is_empty() && (view.full() || !check.detection_verified()) {
             body.push((format!("{name}: {reason}"), Style::Text));
-        } else if failed_negative {
+        } else if reason.is_empty() && failed_negative {
             body.push((format!("{name}: not stated"), Style::Text));
         }
     }
@@ -161,19 +209,16 @@ fn check_block(report: &Report, names: &[String], check: &Check) -> Block {
             Style::Text,
         ));
     }
-    let mut notes = Vec::new();
-    if !check.attempt_id.trim().is_empty() {
-        notes.push(format!("Attempt {}", check.attempt_id.trim()));
-    }
     match check.required_for_completion {
-        Some(false) => notes.push("not required for completion".into()),
-        None if !check.satisfied() => notes.push("completion requirement unknown".into()),
+        Some(false) => spans.push(span("· not required for completion", Style::Muted)),
+        None if !check.satisfied() => {
+            spans.push(span("· completion requirement unknown", Style::Muted));
+        }
         _ => {}
     }
-    if !notes.is_empty() {
-        body.push((notes.join(" · "), Style::Muted));
+    if view.full() {
+        body.extend(cited(report, names, &check.evidence));
     }
-    body.extend(cited(report, names, &check.evidence));
     Block::Bullet(spans, body)
 }
 
@@ -289,7 +334,7 @@ pub(super) fn report(report: &Report, findings: &Findings, view: &View) -> Vec<B
             report
                 .checks
                 .iter()
-                .map(|check| check_block(report, &names, check)),
+                .map(|check| check_block(report, &names, check, view)),
         );
         for tally in &report.tallies {
             let parts: Vec<String> = tally
@@ -351,7 +396,17 @@ pub(super) fn report(report: &Report, findings: &Findings, view: &View) -> Vec<B
             ]));
         }
         if !report.details.trim().is_empty() {
-            blocks.push(Block::Body(report.details.clone()));
+            // Hide the detail layer only when the control that shows it works.
+            if view.details || !view.recoverable {
+                blocks.push(Block::Body(report.details.clone()));
+            } else {
+                let lines = report.details.trim().lines().count();
+                let noun = if lines == 1 { "line" } else { "lines" };
+                blocks.push(Block::Line(vec![span(
+                    format!("{lines} {noun} hidden. Use --details to show them."),
+                    Style::Muted,
+                )]));
+            }
         }
     }
     if !report.evidence.is_empty() || !report.activity.is_empty() {
@@ -359,38 +414,50 @@ pub(super) fn report(report: &Report, findings: &Findings, view: &View) -> Vec<B
         blocks.push(Block::Rule);
     }
     if !report.evidence.is_empty() {
-        let mut line = vec![span("Evidence:", Style::Title)];
-        for (index, (entry, name)) in report.evidence.iter().zip(&names).enumerate() {
-            if index != 0 {
-                line.push(span("·", Style::Muted));
-            }
-            let mut label = span(name.as_str(), Style::Text);
-            // Link only supplied web targets. Relative paths belong to the producer.
-            if entry.target.starts_with("https://")
-                && !entry.target.chars().any(char::is_whitespace)
-            {
-                label.link = Some(entry.target.clone());
-            }
-            line.push(label);
-        }
-        blocks.push(Block::Line(line));
+        let shown: Vec<usize> = (0..report.evidence.len())
+            .filter(|index| !repeated(report, *index))
+            .collect();
         if view.details || view.redirected {
-            blocks.push(Block::Heading("References".into()));
-            for (entry, name) in report.evidence.iter().zip(&names) {
-                let mut spans = vec![span(name.as_str(), Style::Muted)];
+            // Each exact target appears once, under its label.
+            blocks.push(Block::Heading("Evidence".into()));
+            for &index in &shown {
+                let entry = &report.evidence[index];
+                let mut spans = vec![span(names[index].as_str(), Style::Muted)];
                 match entry.provenance {
                     Some(Provenance::Tool) => spans.push(span("(tool result)", Style::Muted)),
                     Some(Provenance::Agent) => spans.push(span("(agent-reported)", Style::Muted)),
                     Some(Provenance::Unknown) | None => {}
                 }
-                blocks.push(Block::Bullet(spans, Vec::new()));
-                blocks.push(Block::Exact(super::layout::clean(&entry.target)));
+                let target = super::layout::clean(&entry.target);
+                let used: usize = spans.iter().map(|part| part.text.width() + 1).sum();
+                if used + 3 + target.width() <= view.width {
+                    // A short target shares the line. A long one keeps its own, unwrapped.
+                    spans.push(span("·", Style::Muted));
+                    spans.push(span(target, Style::Text));
+                    blocks.push(Block::Bullet(spans, Vec::new()));
+                } else {
+                    blocks.push(Block::Bullet(spans, Vec::new()));
+                    blocks.push(Block::Exact(target));
+                }
             }
         } else {
-            blocks.push(Block::Line(vec![span(
-                "Use --details for full references.",
-                Style::Muted,
-            )]));
+            let mut line = vec![span("Evidence:", Style::Title)];
+            for (position, &index) in shown.iter().enumerate() {
+                let entry = &report.evidence[index];
+                if position != 0 {
+                    line.push(span("·", Style::Muted));
+                }
+                let mut label = span(names[index].as_str(), Style::Muted);
+                // Link only supplied web targets. Relative paths belong to the producer.
+                if entry.target.starts_with("https://")
+                    && !entry.target.chars().any(char::is_whitespace)
+                {
+                    label.link = Some(entry.target.clone());
+                }
+                line.push(label);
+            }
+            line.push(span("(--details lists the exact targets)", Style::Muted));
+            blocks.push(Block::Line(line));
         }
     }
     if !report.activity.is_empty() {

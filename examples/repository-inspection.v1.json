@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "kind": "answer",
+  "summary": "Marshal is one Rust CLI that installs reporting rules into six hosts and renders structured reports.",
+  "project": "Marshal",
+  "items": [
+    {
+      "section": "findings",
+      "title": "Renderer",
+      "text": "Validates a report and prints one layout as terminal text, plain text or Markdown.",
+      "evidence": [
+        "report"
+      ]
+    },
+    {
+      "section": "findings",
+      "title": "Installer",
+      "text": "Sets up 6 default hosts. It recognizes 16 agent IDs, which is a list of names, not tested runtime support.",
+      "evidence": [
+        "install"
+      ]
+    },
+    {
+      "section": "findings",
+      "title": "Shared rules",
+      "text": "One skill file is the source for every host's instructions and for the Claude Code output style.",
+      "evidence": [
+        "skill"
+      ]
+    },
+    {
+      "section": "findings",
+      "title": "Quality tools",
+      "text": "Adherence checks, evals and a judge measure recorded replies. They do not run in normal use."
+    }
+  ],
+  "checks": [
+    {
+      "label": "cargo check --locked --all-features --all-targets",
+      "scope": "compilation only",
+      "expected": "pass",
+      "observed": "pass",
+      "required_for_completion": false,
+      "evidence": [
+        "check"
+      ]
+    },
+    {
+      "label": "Tests, full CI and live host behavior",
+      "expected": "pass",
+      "observed": "not_run",
+      "required_for_completion": false,
+      "text": "No evidence establishes them in this inspection."
+    }
+  ],
+  "user_action": {
+    "kind": "none"
+  },
+  "details": "Worktree: main at edc9bb7, with uncommitted changes.\n\nRequested tree:\n\n```\nsrc/\n  main.rs\n  assets.rs\n  report/mod.rs\n  report/model.rs\n  report/validate.rs\n  report/layout.rs\n  report/doc.rs\n  install/mod.rs\n  install/routes.rs\n  install/content.rs\n  install/files.rs\n  install/setup.rs\n  adherence/standard.rs\n  evals/runner.rs\n  judge.rs\nskills/marshal-report/SKILL.md\noutput-styles/marshal.md\nschemas/marshal-report.v1.schema.json\nplugins/marshal/hooks/always-on.mjs\ntests/cli/report.rs\ntests/hosts.test.mjs\n```",
+  "evidence": [
+    {
+      "id": "report",
+      "label": "mod.rs",
+      "target": "src/report/mod.rs",
+      "provenance": "tool"
+    },
+    {
+      "id": "install",
+      "label": "mod.rs",
+      "target": "src/install/mod.rs",
+      "provenance": "tool"
+    },
+    {
+      "id": "skill",
+      "label": "Shared rules",
+      "target": "skills/marshal-report/SKILL.md",
+      "provenance": "tool"
+    },
+    {
+      "id": "check",
+      "label": "Check output",
+      "target": "cargo check --locked --all-features --all-targets",
+      "provenance": "tool"
+    },
+    {
+      "label": "Handoff",
+      "target": "docs/handoff.md"
+    },
+    {
+      "label": "Handoff",
+      "target": "docs/handoff.md"
+    }
+  ]
+}

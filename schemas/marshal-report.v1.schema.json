@@ -68,9 +68,9 @@
           },
           "expected": { "enum": ["pass", "fail"], "default": "pass" },
           "observed": {
-            "enum": ["pass", "fail", "running", "not_run", "unknown"],
+            "enum": ["pass", "fail", "running", "blocked", "not_run", "stale", "unknown"],
             "default": "unknown",
-            "description": "not_run: blocked before execution. unknown: the result was lost or never supplied."
+            "description": "running: queued or in progress. blocked: cannot run until something else changes. not_run: was not executed. stale: the result belongs to an earlier revision. unknown: the result was lost or never supplied. A cancelled or timed-out check is fail."
           },
           "expected_reason": { "type": "string" },
           "observed_reason": { "type": "string" },
