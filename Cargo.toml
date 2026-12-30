@@ -18,11 +18,11 @@ clap = { version = "4", features = ["derive"] }
 regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
-sha2 = "0.10"
-shlex = "1"
+sha2 = "0.11"
+shlex = "2"
 tempfile = "3"
 uuid = {version = "1", features = ["v4"]}
 wait-timeout = "0.2"
-walkdir = "2"
+walkdir = "3"
 zip = {version = "9.10.1", default-features = false, features = ["deflate-flate2-zlib-rs", "time"]}
 time = {version = "0.3", features = ["local-offset"]}
