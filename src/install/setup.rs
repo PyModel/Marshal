@@ -20,6 +20,9 @@ const FLAG: &str = ".gemini/antigravity-cli/.marshal-always";
 /// The line of the skill that names the default reply mode.
 const CONCISE: &str = "\nDefault mode: concise.\n";
 const VERBOSE: &str = "\nDefault mode: verbose.\n";
+/// The heading that starts the rules an agent reads on demand. A concise session loads only
+/// the text before it, so every session pays for the short part alone.
+const ON_DEMAND: &str = "\n## On-demand rules\n";
 
 /// How much every reply holds, until the user asks for the other mode in a session.
 #[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -134,7 +137,12 @@ pub(super) fn instructions(skill: &str) -> Result<&str> {
             && !body.chars().any(|c| c.is_control() && c != '\n'),
         "Invalid report instructions"
     );
-    Ok(body)
+    // A verbose default needs the verbose rules in every reply. Rules without the heading
+    // predate the split and load whole.
+    Ok(match body.find(ON_DEMAND) {
+        Some(end) if !body.contains(VERBOSE) => &body[..=end],
+        _ => body,
+    })
 }
 
 fn download() -> Result<String> {

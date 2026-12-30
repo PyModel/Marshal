@@ -28,7 +28,9 @@ model task. Include the CLI versions and any checks you could not run.
 
 ## Where changes belong
 
-- Edit the default instructions in [the report skill](skills/marshal-report/SKILL.md).
+- Edit the default instructions in [the report skill](skills/marshal-report/SKILL.md). Rules that
+  every reply needs go above its `## On-demand rules` heading, and a test keeps that part
+  under 11,000 bytes. Copy that part into `output-styles/marshal.md`, which a test compares.
   Keep the report JSON schema, fixtures and stream examples in sync.
 - Keep host paths and ownership checks in `src/install/`. Test repeated runs, changed
   files, offline operation, partial failures and removal.

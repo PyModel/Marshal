@@ -486,15 +486,26 @@ fn every_host_gets_the_same_instructions() {
     };
     let skill = include_str!("../../skills/marshal-report/SKILL.md");
     let style = include_str!("../../output-styles/marshal.md");
-    assert_eq!(body(skill), body(style));
+    // The style holds the always-loaded rules: the skill up to the on-demand heading.
+    let core = body(skill)
+        .split_inclusive("\n## On-demand rules\n")
+        .next()
+        .expect("core")
+        .strip_suffix("## On-demand rules\n")
+        .expect("on-demand heading");
+    assert_eq!(core, body(style));
+    // Every session pays for the core, so it stays small.
+    assert!(core.len() <= 11_000, "{} bytes", core.len());
+    assert!(core.contains("marshal report --instructions"));
     // Setup switches the mode by this one line, so it must exist exactly once.
     assert_eq!(skill.matches("\nDefault mode: concise.\n").count(), 1);
     for section in [
         "### Modes",
         "### Concise replies",
-        "### Verbose replies",
-        "### Reply templates",
+        "### Verbose replies\n",
+        "### Verbose replies in full\n",
         "### Never",
+        "\n## On-demand rules\n",
         "### Empty, failed and stale results",
         "### Check before you send",
     ] {
@@ -584,6 +595,37 @@ fn the_full_view_keeps_the_requested_tree_and_check_context() -> Result<()> {
             &["--width", "80", "--verbose"]
         )?
     );
+    Ok(())
+}
+
+#[test]
+fn the_full_review_stays_readable_at_80_120_and_160_columns() -> Result<()> {
+    for width in [80usize, 120, 160] {
+        let full = file(
+            "repository-inspection.v1.json",
+            &["--width", &width.to_string(), "--details", "--plain"],
+        )?;
+        // Prose never runs wider than the page, and the page stops at 120 columns.
+        for line in full.lines() {
+            assert!(line.width() <= width.min(120), "{width}: {line}");
+        }
+        // Checks are labeled rows, not side-by-side columns.
+        assert!(!full.contains(" | ") && !full.contains("|--"), "{width}");
+        let words = flat(&full);
+        for fact in [
+            "6 default hosts",
+            "16 agent IDs",
+            "compilation only · PASSED",
+            "Tests, full CI and live host behavior · NOT RUN",
+            "install/routes.rs",
+            "Evidence: Check output",
+        ] {
+            assert!(words.contains(fact), "{width}: {fact} missing");
+        }
+    }
+    // Without an explicit width, prose stops at 88 columns on any output.
+    let auto = file("repository-inspection.v1.json", &["--details", "--plain"])?;
+    assert!(auto.lines().all(|line| line.width() <= 88), "{auto}");
     Ok(())
 }
 

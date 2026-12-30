@@ -13,7 +13,10 @@ try {
     const body = fs.readFileSync(skill, "utf8")
       .replace(/^---[^\S\r\n]*\r?\n[\s\S]*?\r?\n---[^\S\r\n]*(?:\r?\n|$)/, "")
       .replace(/(?:\r?\n)+$/, "");
-    result = { injectSteps: [{ systemMessage: { systemMessage: `Marshal reporting is enabled for this session. Use the following format for every user-facing reply.\n\n${body}\n` } }] };
+    // A concise session loads the rules before this heading; the agent reads the rest on demand.
+    const end = body.includes("\nDefault mode: verbose.\n") ? -1 : body.search(/\r?\n## On-demand rules\r?\n/);
+    const rules = end < 0 ? body : body.slice(0, end);
+    result = { injectSteps: [{ systemMessage: { systemMessage: `Marshal reporting is enabled for this session. Use the following format for every user-facing reply.\n\n${rules}\n` } }] };
   }
 } catch {
   // A missing flag, skill, or inaccessible file must not block the session.

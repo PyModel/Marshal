@@ -55,7 +55,7 @@ test("enable six hosts, refresh, preserve user instructions and uninstall", t=>{
   run(["--refresh"],false);
   stub("curl",'echo "<html>bad response</html>"');
   run(["--refresh"],false);
-  const updated = skill+"\nNew report rule.\n";
+  const updated = skill.replace("### Never","New report rule.\n\n### Never");
   writeFileSync(path("next"),updated);
   stub("curl",'cat "$HOME/next"');
   run(["--refresh"]);
@@ -75,10 +75,19 @@ test("concise is the default mode, and verbose lasts through a refresh", t=>{
   assert.match(run(["--offline"]).stdout,/Reply mode: concise\. Change it with marshal setup --mode verbose/);
   assert.equal(mode(),"concise");
   assert.equal(manifest().reply_mode,undefined);
+  // A concise session loads the short rules and reads the rest on demand.
+  const loaded = () => [inject().injectSteps[0].systemMessage.systemMessage, ...hosts.map(file=>readFileSync(path(file),"utf8"))];
+  for (const text of loaded()) {
+    assert.match(text,/marshal report --instructions/);
+    assert.doesNotMatch(text,/## On-demand rules|### Structured reports|### Verbose replies in full/);
+  }
+  assert.match(readFileSync(path(".codex/skills/marshal-report/SKILL.md"),"utf8"),/### Verbose replies in full/);
   assert.doesNotMatch(run(["--offline"]).stdout,/Reply mode/);
   assert.match(run(["--offline","--mode","verbose"]).stdout,/Reply mode: verbose\. Change it with marshal setup --mode concise/);
   assert.equal(mode(),"verbose");
   assert.equal(manifest().reply_mode,"verbose");
+  // A verbose default loads the verbose rules in every session.
+  for (const text of loaded()) assert.match(text,/### Verbose replies in full/);
   for (const file of hosts) {
     const content = readFileSync(path(file),"utf8");
     assert.match(content,/\nDefault mode: verbose\.\n/);

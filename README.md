@@ -45,6 +45,10 @@ to use. Press Enter, or run it without a terminal, to keep concise.
   a verbose reply, and "brief" or "summary" gets a concise one.
 - The output device never changes the mode. A pipe, a capture or a missing terminal gets the
   same reply as the terminal.
+- A concise session loads only the short rules, about 10,000 characters. The verbose layout
+  and the JSON contract sit below the `## On-demand rules` heading of the skill: the agent
+  reads them through the `marshal-report` skill or `marshal report --instructions` when a
+  reply needs them. A verbose default loads everything in every session.
 - The prompt cannot block an installation. It accepts three answers, and it keeps concise
   after a closed input. Pass `--mode` in a script that runs setup in a terminal.
 - The rules also give exact reply templates, a list of things never to write, the wording
