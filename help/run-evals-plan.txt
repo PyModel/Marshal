@@ -1,0 +1,12 @@
+usage: run_evals.py plan [-h] [--cases CASES] [--case CASE]
+                         [--language LANGUAGE] [--direction {ltr,rtl}]
+                         [--trials TRIALS] [--include-comparator]
+
+options:
+  -h, --help            show this help message and exit
+  --cases CASES
+  --case CASE
+  --language LANGUAGE
+  --direction {ltr,rtl}
+  --trials TRIALS
+  --include-comparator

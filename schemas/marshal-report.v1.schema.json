@@ -1,0 +1,183 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/PyModel/Marshal/schemas/marshal-report.v1.schema.json",
+  "title": "Marshal report, version 1",
+  "description": "Public report record that marshal report validates and renders. A well-formed record does not prove that the work happened.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "kind", "summary"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "kind": {
+      "enum": ["progress", "final", "answer", "question"],
+      "description": "final means the report is finished, not that the work succeeded."
+    },
+    "state": {
+      "enum": ["running", "waiting", "succeeded", "partial", "failed", "cancelled", "unknown"],
+      "description": "Task state. Omit it for an answer with no work lifecycle. An absent state on a final report is shown as unknown."
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Plain-language answer or outcome, in one sentence."
+    },
+    "project": { "type": "string" },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "section": {
+            "enum": ["attention", "changes", "findings", "answer", "updates", "decisions"],
+            "default": "changes"
+          },
+          "title": { "type": "string" },
+          "id": { "type": "string", "description": "Tracking id, shown beside the readable title." },
+          "status": {
+            "type": "string",
+            "description": "Short free-text label such as in review. It is not a task state."
+          },
+          "severity": { "enum": ["info", "warning", "error"] },
+          "text": {
+            "type": "string",
+            "description": "Explanation. Line breaks, one level of dash bullets and fenced code are kept."
+          },
+          "detail": { "type": "string", "description": "Technical note shown with --details." },
+          "evidence": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Evidence ids that support this item."
+          }
+        }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label"],
+        "properties": {
+          "label": { "type": "string", "minLength": 1 },
+          "scope": { "type": "string", "description": "What the check covered." },
+          "attempt_id": { "type": "string" },
+          "required_for_completion": {
+            "type": ["boolean", "null"],
+            "description": "Omit it or use null when unknown. Unknown is never treated as not required."
+          },
+          "expected": { "enum": ["pass", "fail"], "default": "pass" },
+          "observed": {
+            "enum": ["pass", "fail", "running", "not_run", "unknown"],
+            "default": "unknown",
+            "description": "not_run: blocked before execution. unknown: the result was lost or never supplied."
+          },
+          "expected_reason": { "type": "string" },
+          "observed_reason": { "type": "string" },
+          "reason_confirmed": {
+            "type": "boolean",
+            "default": false,
+            "description": "True only when cited evidence shows that an expected failure happened for the intended reason."
+          },
+          "text": { "type": "string" },
+          "evidence": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Evidence ids that support this check."
+          }
+        }
+      }
+    },
+    "tallies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "total", "parts"],
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Attempt and scope, such as First attempt."
+          },
+          "unit": { "type": "string" },
+          "total": { "type": "integer", "minimum": 0 },
+          "parts": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Mutually exclusive categories. Their counts must add up to total.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["label", "count"],
+              "properties": {
+                "label": { "type": "string", "minLength": 1 },
+                "count": { "type": "integer", "minimum": 0 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "user_action": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": {
+          "enum": ["none", "optional", "required", "unknown"],
+          "description": "Omit the object when unknown. It is never assumed to be none."
+        },
+        "request": { "type": "string" },
+        "reason": { "type": "string" }
+      }
+    },
+    "next": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["owner", "action"],
+      "properties": {
+        "owner": { "enum": ["agent", "user", "external"] },
+        "action": { "type": "string", "minLength": 1 },
+        "dependency": { "type": "string" },
+        "status": {
+          "enum": ["planned", "running"],
+          "default": "planned",
+          "description": "Use running only when a process or scheduled task exists."
+        }
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "target"],
+        "properties": {
+          "id": { "type": "string", "description": "Unique id that items and checks can cite." },
+          "label": { "type": "string", "minLength": 1 },
+          "target": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Exact path, command, link or result reference on one line."
+          },
+          "provenance": {
+            "enum": ["tool", "agent", "unknown"],
+            "description": "tool: confirmed by a tool result. agent: the agent's own claim."
+          }
+        }
+      }
+    },
+    "details": {
+      "type": "string",
+      "description": "Further user-facing explanation that keeps a long answer complete. Never private reasoning."
+    },
+    "activity": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Routine public events, hidden unless --details."
+    },
+    "run_id": { "type": "string", "description": "Host transport identity. Do not invent it." },
+    "seq": { "type": "integer", "minimum": 0, "description": "Host event sequence. Do not invent it." }
+  }
+}

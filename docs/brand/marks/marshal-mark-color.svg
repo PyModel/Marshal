@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" role="img" aria-labelledby="title desc">
+<title id="title">Marshal symbol</title><desc id="desc">An M whose right stem resolves into two aligned report lines.</desc>
+<g transform="translate(0 0) scale(1.0)"><path fill="#142321" d="M4 28V4H9L16 14L23 4H28V14H23V12L16 22L9 12V28Z"/><path d="M21 18H28V21H21ZM21 25H28V28H21Z" fill="#087D68"/></g>
+</svg>

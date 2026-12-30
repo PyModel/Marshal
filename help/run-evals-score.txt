@@ -1,0 +1,8 @@
+usage: run_evals.py score [-h] [--cases CASES] scores
+
+positional arguments:
+  scores
+
+options:
+  -h, --help     show this help message and exit
+  --cases CASES  Catalog that the scores must cover.

@@ -1,0 +1,16 @@
+usage: run_evals.py [-h] {validate,plan,score,compare,measure,run} ...
+
+Validate, run, and score paired response-quality evaluations.
+
+positional arguments:
+  {validate,plan,score,compare,measure,run}
+    validate            Validate the case catalog
+    plan                Print the paired run matrix as JSONL
+    score               Aggregate manually judged score rows
+    compare             Pair scores and report per-case deltas and per-
+                        dimension statistics
+    measure             Aggregate token and cost usage from recorded responses
+    run                 Run one evaluation condition
+
+options:
+  -h, --help            show this help message and exit

@@ -1,0 +1,9 @@
+usage: run_scenario_eval.py [-h] {validate,run} ...
+
+Capture a resumed Claude conversation for the existing judge/score workflow.
+
+positional arguments:
+  {validate,run}
+
+options:
+  -h, --help      show this help message and exit

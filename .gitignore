@@ -1,0 +1,14 @@
+/target/
+/dist/
+/.pulse/
+.DS_Store
+__pycache__/
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.log
+node_modules/
+.marshal-install/
+/plugins/marshal/evals/results/

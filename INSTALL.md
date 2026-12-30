@@ -1,0 +1,64 @@
+# Install Marshal
+
+Run this line from the repository root as your normal user. Put Cargo's bin directory on PATH first.
+
+```sh
+cargo install --locked --path . && marshal setup
+```
+
+Use Rust 1.101 or later. macOS needs a launchd GUI session. Linux needs a running systemd
+user manager. The daily refresh uses curl. AGY uses Node.js for the SessionStart hook.
+For a machine without a scheduler, run `marshal setup --offline` after installing the binary.
+
+## What changes
+
+Run `marshal setup --preview` for the exact list of proposed files. The installer uses
+the standard locations below under your home directory. It can configure hosts before
+you install their CLIs. Start a fresh session to load the rules.
+
+| Host | Default instructions | Manual entry |
+| --- | --- | --- |
+| AGY | `.gemini/config/plugins/marshal` and `.gemini/antigravity-cli/.marshal-always` | `agy plugin list --json` |
+| Codex | `.codex/AGENTS.md` | Skills list |
+| Claude Code | `.claude/CLAUDE.md` | `/marshal-report` |
+| Pi | `.pi/agent/AGENTS.md` | `/skill:marshal-report` |
+| OMP | `.omp/agent/AGENTS.md` | `/skill:marshal-report` |
+| OpenCode | `.config/opencode/AGENTS.md` | `/skills` |
+
+The five Markdown hosts also receive `skills/marshal-report/SKILL.md` beside their instruction
+file. AGY gets both skills and a session hook. Enable a disabled plugin with
+`agy plugin enable marshal`. Host trust settings, project policies, custom config directories,
+and clients that deliberately disable instructions or extensions can affect discovery.
+When you use a custom home, inspect `marshal report --instructions` and install the rules
+through your host's instruction editor.
+
+The default profile shapes public replies. To get the terminal colors, hanging indents and
+activity controls, pipe structured agent output to `marshal report`. The host controls its own
+tool rows. Inspect [the input example](examples/stopped-orders.json) for the JSON structure.
+
+## Updates and removal
+
+- **Daily** · A user LaunchAgent or systemd timer runs the installed executable with
+  `setup --refresh`. Keep the binary at its installed path. The task fetches the report
+  skill from this repository's `main` branch over HTTPS. It validates the Markdown structure
+  and checks managed hashes before applying changes. Treat the maintainers of this branch
+  as trusted authors of your agent instructions.
+- **Now** · Run `marshal setup --refresh` for current rules. A failed download leaves your
+  installed rules in place. Run the Cargo installation line again to upgrade the binary,
+  native hooks and bundled assets.
+- **Local rules** · Run `marshal setup --offline` to restore the bundled version and remove
+  daily updates. This works from a checkout before the remote has a main branch.
+- **Remove** · Run `marshal setup --uninstall` before `cargo uninstall marshal`. The first
+  command stops daily updates and removes managed instructions. Local rules outside the
+  markers stay in place. The shared installer manifest lives in `~/.marshal-install`.
+
+Marshal refuses linked targets, conflicting managed profiles and edited blocks.
+Inspect the named file if setup stops. Reconcile any local edits before retrying.
+Use the same binary path for installation and removal.
+
+## Other integrations
+
+The original on-demand accessibility skill and platform adapters live in
+[plugins/marshal](plugins/marshal/). Use `marshal manage-install list` for supported modes
+and `marshal manage-install --help` for the full interface. Each profile has its own
+activation rules. Choose one profile per host.
