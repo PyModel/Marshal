@@ -51,3 +51,12 @@ major and patch numbers do not change. Merging the release pull request creates 
 and the GitHub release. The bot updates Cargo.toml, Cargo.lock and every plugin manifest,
 so do not edit a version number by hand. Use Conventional Commits titles (feat:, fix:)
 so that the bot can build the changelog.
+
+## Continuous integration and releases
+
+- `ci.yml` runs the checks above on Linux and macOS for every pull request and for `main`.
+- `pr-title.yml` requires a Conventional Commits title, such as `fix(report): keep the width`.
+- `release-please.yml` keeps one release pull request open. Merging it creates a draft
+  release and its tag.
+- `release.yml` builds the binaries for that tag and publishes the release. `dist` generates
+  this file: change `dist-workspace.toml`, then run `dist generate`.

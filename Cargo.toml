@@ -26,3 +26,14 @@ wait-timeout = "0.2"
 walkdir = "2"
 zip = {version = "9.10.1", default-features = false, features = ["deflate-flate2-zlib-rs", "time"]}
 time = {version = "0.3", features = ["local-offset"]}
+
+# The profile of the published binaries.
+[profile.dist]
+inherits = "release"
+lto = true
+codegen-units = 1
+strip = true
+
+# publish = false would otherwise hide the binary from dist.
+[package.metadata.dist]
+dist = true

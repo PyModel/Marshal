@@ -1,0 +1,9 @@
+# The files that decide what passes and what ships. This blocks a merge only when the
+# rules of the branch require a review from code owners.
+/.github/ @elkaix
+/build.rs @elkaix
+/Cargo.toml @elkaix
+/deny.toml @elkaix
+/dist-workspace.toml @elkaix
+/release-please-config.json @elkaix
+/rust-toolchain.toml @elkaix

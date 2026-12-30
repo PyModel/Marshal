@@ -9,7 +9,7 @@
 
 Short, clear and honest replies from your AI coding agent.
 
-[![CI](https://github.com/PyModel/Marshal/actions/workflows/rust.yml/badge.svg?branch=main)](https://github.com/PyModel/Marshal/actions/workflows/rust.yml)
+[![CI](https://github.com/PyModel/Marshal/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/PyModel/Marshal/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Rust 1.101+](https://img.shields.io/badge/rust-1.101%2B-orange.svg)](https://www.rust-lang.org/tools/install)
 [![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Linux-lightgrey.svg)](INSTALL.md)
