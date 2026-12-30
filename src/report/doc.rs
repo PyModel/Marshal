@@ -6,6 +6,7 @@ use super::model::{
 };
 use super::validate::Findings;
 use serde_json::Value;
+use std::collections::{HashMap, HashSet};
 use unicode_width::UnicodeWidthStr;
 
 pub(super) struct View {
@@ -65,54 +66,86 @@ fn heading(section: Section) -> &'static str {
 }
 
 /// A reference that repeats an earlier one exactly is shown once.
-fn repeated(report: &Report, index: usize) -> bool {
-    let entry = &report.evidence[index];
-    report.evidence[..index].iter().any(|earlier| {
-        earlier.label.trim() == entry.label.trim()
-            && earlier.id == entry.id
-            && earlier.target == entry.target
-    })
+/// What the blocks need to know about the evidence and the checks, computed once per report.
+struct Index<'a> {
+    /// The printed name of each evidence entry.
+    names: Vec<String>,
+    /// An entry that repeats an earlier one: same label, id and target.
+    repeated: Vec<bool>,
+    /// The first entry with each id.
+    by_id: HashMap<&'a str, usize>,
+    /// Check labels that have more than one attempt.
+    retried: HashSet<&'a str>,
 }
 
-fn labels(report: &Report) -> Vec<String> {
-    report
-        .evidence
-        .iter()
-        .enumerate()
-        .map(|(index, entry)| {
-            let mut label = entry.label.trim().to_owned();
-            if !entry.id.is_empty() {
-                label.push_str(&format!(" · {}", entry.id));
+impl<'a> Index<'a> {
+    fn new(report: &'a Report) -> Self {
+        let mut seen = HashSet::new();
+        let repeated: Vec<bool> = report
+            .evidence
+            .iter()
+            .map(|entry| {
+                !seen.insert((entry.label.trim(), entry.id.as_str(), entry.target.as_str()))
+            })
+            .collect();
+        let mut twins: HashMap<(&str, &str), usize> = HashMap::new();
+        let mut by_id = HashMap::new();
+        for (index, entry) in report.evidence.iter().enumerate() {
+            if !repeated[index] {
+                *twins
+                    .entry((entry.label.trim(), entry.id.as_str()))
+                    .or_default() += 1;
             }
-            // Identical names stay distinct, so each exact target remains recoverable.
-            let twins = report
-                .evidence
-                .iter()
-                .enumerate()
-                .filter(|(other_index, other)| {
-                    other.label.trim() == entry.label.trim()
-                        && other.id == entry.id
-                        && !repeated(report, *other_index)
-                })
-                .count();
-            if twins > 1 {
-                label.push_str(&format!(" [{}]", index + 1));
+            by_id.entry(entry.id.as_str()).or_insert(index);
+        }
+        let names = report
+            .evidence
+            .iter()
+            .enumerate()
+            .map(|(index, entry)| {
+                let mut label = entry.label.trim().to_owned();
+                if !entry.id.is_empty() {
+                    label.push_str(&format!(" · {}", entry.id));
+                }
+                // Identical names stay distinct, so each exact target remains recoverable.
+                if twins
+                    .get(&(entry.label.trim(), entry.id.as_str()))
+                    .copied()
+                    .unwrap_or(0)
+                    > 1
+                {
+                    label.push_str(&format!(" [{}]", index + 1));
+                }
+                label
+            })
+            .collect();
+        let mut attempts: HashMap<&str, &str> = HashMap::new();
+        let mut retried = HashSet::new();
+        for check in &report.checks {
+            let attempt = check.attempt_id.trim();
+            if *attempts.entry(check.label.as_str()).or_insert(attempt) != attempt {
+                retried.insert(check.label.as_str());
             }
-            label
-        })
-        .collect()
+        }
+        Self {
+            names,
+            repeated,
+            by_id,
+            retried,
+        }
+    }
+
+    fn cited(&self, ids: &[String]) -> Option<(String, Style)> {
+        let found: Vec<&str> = ids
+            .iter()
+            .filter_map(|id| self.by_id.get(id.as_str()))
+            .map(|index| self.names[*index].as_str())
+            .collect();
+        (!found.is_empty()).then(|| (format!("Evidence: {}", found.join(", ")), Style::Muted))
+    }
 }
 
-fn cited(report: &Report, names: &[String], ids: &[String]) -> Option<(String, Style)> {
-    let found: Vec<&str> = ids
-        .iter()
-        .filter_map(|id| report.evidence.iter().position(|entry| &entry.id == id))
-        .map(|index| names[index].as_str())
-        .collect();
-    (!found.is_empty()).then(|| (format!("Evidence: {}", found.join(", ")), Style::Muted))
-}
-
-fn item_block(report: &Report, names: &[String], item: &Item, view: &View) -> Block {
+fn item_block(report: &Report, index: &Index, item: &Item, view: &View) -> Block {
     let mut spans = Vec::new();
     if !item.title.trim().is_empty() {
         spans.push(span(item.title.as_str(), Style::Title));
@@ -160,12 +193,12 @@ fn item_block(report: &Report, names: &[String], item: &Item, view: &View) -> Bl
         body.push((item.detail.clone(), Style::Muted));
     }
     if full(report, view) {
-        body.extend(cited(report, names, &item.evidence));
+        body.extend(index.cited(&item.evidence));
     }
     Block::Bullet(spans, body)
 }
 
-fn check_block(report: &Report, names: &[String], check: &Check, view: &View) -> Block {
+fn check_block(report: &Report, index: &Index, check: &Check, view: &View) -> Block {
     let (label, tone) = check_label(check);
     let mut spans = vec![span(check.label.as_str(), Style::Title)];
     if !check.scope.trim().is_empty() {
@@ -175,10 +208,7 @@ fn check_block(report: &Report, names: &[String], check: &Check, view: &View) ->
     spans.push(span(label, Style::Status(tone)));
     // The attempt stays on the result line, so two attempts of one check cannot be confused.
     let attempt = check.attempt_id.trim();
-    let retried = report
-        .checks
-        .iter()
-        .any(|other| other.label == check.label && other.attempt_id.trim() != attempt);
+    let retried = index.retried.contains(check.label.as_str());
     if !attempt.is_empty() && (retried || full(report, view)) {
         spans.push(span(format!("· Attempt {attempt}"), Style::Muted));
     }
@@ -217,7 +247,7 @@ fn check_block(report: &Report, names: &[String], check: &Check, view: &View) ->
         _ => {}
     }
     if full(report, view) {
-        body.extend(cited(report, names, &check.evidence));
+        body.extend(index.cited(&check.evidence));
     }
     Block::Bullet(spans, body)
 }
@@ -267,7 +297,8 @@ fn action_blocks(report: &Report, blocks: &mut Vec<Block>) {
 }
 
 pub(super) fn report(report: &Report, findings: &Findings, view: &View) -> Vec<Block> {
-    let names = labels(report);
+    let index = Index::new(report);
+    let names = &index.names;
     let mut blocks = Vec::new();
     let conflict = findings.conflicts.first();
     let badge = if conflict.is_some() {
@@ -324,7 +355,7 @@ pub(super) fn report(report: &Report, findings: &Findings, view: &View) -> Vec<B
         blocks.extend(
             items
                 .into_iter()
-                .map(|item| item_block(report, &names, item, view)),
+                .map(|item| item_block(report, &index, item, view)),
         );
     }
     if !report.checks.is_empty() || !report.tallies.is_empty() {
@@ -334,7 +365,7 @@ pub(super) fn report(report: &Report, findings: &Findings, view: &View) -> Vec<B
             report
                 .checks
                 .iter()
-                .map(|check| check_block(report, &names, check, view)),
+                .map(|check| check_block(report, &index, check, view)),
         );
         for tally in &report.tallies {
             let parts: Vec<String> = tally
@@ -414,7 +445,7 @@ pub(super) fn report(report: &Report, findings: &Findings, view: &View) -> Vec<B
     }
     if !report.evidence.is_empty() {
         let shown: Vec<usize> = (0..report.evidence.len())
-            .filter(|index| !repeated(report, *index))
+            .filter(|entry| !index.repeated[*entry])
             .collect();
         if full(report, view) {
             // Each exact target appears once, under its label.

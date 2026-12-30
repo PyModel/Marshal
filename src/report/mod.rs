@@ -11,7 +11,7 @@ use layout::{Block, Depth, Page};
 use model::{Envelope, Event, Kind};
 use serde_json::Value;
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{HashMap, HashSet, VecDeque},
     env,
     fs::File,
     io::{self, BufRead, BufReader, IsTerminal, Read, Write},
@@ -131,6 +131,41 @@ struct Stream<'a, W: Write> {
     last_report: String,
 }
 
+/// Whether the text read so far still has an open bracket or string.
+#[derive(Default)]
+struct Balance {
+    depth: usize,
+    string: bool,
+    escape: bool,
+}
+
+impl Balance {
+    fn feed(&mut self, line: &str) {
+        for byte in line.bytes() {
+            if self.string {
+                if self.escape {
+                    self.escape = false;
+                } else if byte == b'\\' {
+                    self.escape = true;
+                } else if byte == b'"' {
+                    self.string = false;
+                }
+            } else {
+                match byte {
+                    b'"' => self.string = true,
+                    b'{' | b'[' => self.depth += 1,
+                    b'}' | b']' => self.depth = self.depth.saturating_sub(1),
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    fn open(&self) -> bool {
+        self.depth > 0 || self.string
+    }
+}
+
 impl<W: Write> Stream<'_, W> {
     fn settle(&mut self) -> Result<()> {
         if self.transient {
@@ -238,17 +273,48 @@ impl<W: Write> Stream<'_, W> {
     fn run(mut self, input: impl BufRead) -> Result<i32> {
         let mut buffer = String::new();
         let mut start = 0;
-        for (index, line) in input.lines().enumerate() {
-            let line = line.context("cannot read the report stream")?;
-            let line = line.strip_prefix('\u{feff}').unwrap_or(&line);
-            if buffer.is_empty() {
-                if line.trim().is_empty() {
-                    continue;
+        // The lines of the open record, so that the lines after a bad one can be read again.
+        let mut held: Vec<(usize, String)> = Vec::new();
+        let mut replay: VecDeque<(usize, String)> = VecDeque::new();
+        let mut balance = Balance::default();
+        let mut parse_at = 0;
+        let mut lines = input.lines().enumerate();
+        loop {
+            let next = match replay.pop_front() {
+                Some(line) => Some(line),
+                None => match lines.next() {
+                    Some((index, line)) => {
+                        Some((index, line.context("cannot read the report stream")?))
+                    }
+                    None => None,
+                },
+            };
+            let last = next.is_none();
+            if let Some((index, line)) = next {
+                let line = match line.strip_prefix('\u{feff}') {
+                    Some(rest) => rest.to_owned(),
+                    None => line,
+                };
+                if buffer.is_empty() {
+                    if line.trim().is_empty() {
+                        continue;
+                    }
+                    start = index + 1;
                 }
-                start = index + 1;
+                buffer.push_str(&line);
+                buffer.push('\n');
+                balance.feed(&line);
+                held.push((index, line));
+            } else if buffer.trim().is_empty() {
+                break;
             }
-            buffer.push_str(line);
-            buffer.push('\n');
+            let open = buffer.trim_start().starts_with(['{', '[']) && buffer.len() < RECORD_LIMIT;
+            // A record with an open bracket or string cannot be complete, so parsing it again
+            // on every line would cost quadratic time. It is parsed when it closes, when it
+            // doubles in size, at the record limit and at the end of the input.
+            if !last && open && balance.open() && buffer.len() < parse_at {
+                continue;
+            }
             // One bad line must not hide the records that follow it.
             let mut values = Vec::new();
             let mut failure = None;
@@ -262,11 +328,11 @@ impl<W: Write> Stream<'_, W> {
                 }
             }
             match failure {
-                Some(error)
-                    if error.is_eof()
-                        && buffer.trim_start().starts_with(['{', '['])
-                        && buffer.len() < RECORD_LIMIT =>
-                {
+                Some(error) if error.is_eof() && open => {
+                    if last {
+                        break;
+                    }
+                    parse_at = (buffer.len() * 2).max(4096);
                     continue;
                 }
                 Some(error) => {
@@ -274,6 +340,17 @@ impl<W: Write> Stream<'_, W> {
                         self.accept(value)?;
                     }
                     self.reject(format!("Line {start} is not valid JSON ({error})."), None)?;
+                    // The record ends at the line of a syntax error. Later lines start anew.
+                    if !error.is_eof() {
+                        // An error at column 0 belongs to the line break of the line before.
+                        let line = error
+                            .line()
+                            .saturating_sub(usize::from(error.column() == 0));
+                        let bad = line.clamp(1, held.len());
+                        for line in held.drain(bad..).rev() {
+                            replay.push_front(line);
+                        }
+                    }
                 }
                 None => {
                     for value in values {
@@ -282,6 +359,9 @@ impl<W: Write> Stream<'_, W> {
                 }
             }
             buffer.clear();
+            held.clear();
+            balance = Balance::default();
+            parse_at = 0;
         }
         if !buffer.trim().is_empty() {
             self.rejected += 1;

@@ -294,6 +294,11 @@ impl State {
                 "Invalid agent/mode in manifest"
             );
         }
+        // The destinations of the AGY package, listed once for every resource below.
+        let package: BTreeSet<String> = super::setup::package("")
+            .into_iter()
+            .map(|(path, _)| path)
+            .collect();
         for (rel, record) in resources {
             safe_path(root, rel)?;
             ensure!(
@@ -324,10 +329,7 @@ impl State {
                 let target = route(agent, scope, mode).context("Invalid agent/mode in manifest")?;
                 let allowed = match (mode, target) {
                     ("report", _) if agent == "agy" => {
-                        super::setup::package("")
-                            .iter()
-                            .any(|(path, _)| path == rel)
-                            && record["kind"] == "file"
+                        package.contains(rel) && record["kind"] == "file"
                     }
                     ("report", _) => {
                         (rel == target && record["kind"] == "block")
