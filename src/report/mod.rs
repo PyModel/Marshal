@@ -52,8 +52,8 @@ struct Options {
     /// JSON file, or - for stdin.
     #[arg(default_value = "-")]
     file: PathBuf,
-    /// Include exact artifact targets, notes and routine activity.
-    #[arg(long)]
+    /// Verbose view: include exact artifact targets, notes and routine activity.
+    #[arg(long, visible_alias = "verbose")]
     details: bool,
     /// Disable terminal decoration and cursor control.
     #[arg(long)]

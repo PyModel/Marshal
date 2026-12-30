@@ -5,13 +5,86 @@ use super::{
     files, routes,
 };
 use anyhow::{Context, Result, ensure};
-use clap::Parser;
-use std::{env, fs, path::PathBuf, process::Command};
+use clap::{Parser, ValueEnum};
+use std::{
+    env, fs,
+    io::{self, BufRead, IsTerminal, Write},
+    path::PathBuf,
+    process::Command,
+};
 
 const HOSTS: [&str; 6] = ["agy", "codex", "claude", "pi", "omp", "opencode"];
 const SKILL: &str = include_str!("../../skills/marshal-report/SKILL.md");
 const AGY: &str = ".gemini/config/plugins/marshal";
 const FLAG: &str = ".gemini/antigravity-cli/.marshal-always";
+/// The line of the skill that names the default reply mode.
+const CONCISE: &str = "\nDefault mode: concise.\n";
+const VERBOSE: &str = "\nDefault mode: verbose.\n";
+
+/// How much every reply holds, until the user asks for the other mode in a session.
+#[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum Mode {
+    /// The smallest reply that answers the request.
+    Concise,
+    /// An overview, then the complete detail.
+    Verbose,
+}
+
+impl Mode {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Concise => "concise",
+            Self::Verbose => "verbose",
+        }
+    }
+
+    fn other(self) -> Self {
+        match self {
+            Self::Concise => Self::Verbose,
+            Self::Verbose => Self::Concise,
+        }
+    }
+
+    /// The first installation shows both modes. Enter keeps the concise default.
+    fn ask() -> Result<Self> {
+        let mut out = io::stdout().lock();
+        writeln!(out, "Reply mode for every new session:")?;
+        writeln!(
+            out,
+            "  1. concise  the smallest reply that answers (default)"
+        )?;
+        writeln!(out, "  2. verbose  an overview, then the complete detail")?;
+        for _ in 0..3 {
+            write!(out, "Choose 1 or 2 [1]: ")?;
+            out.flush()?;
+            let mut answer = String::new();
+            // A closed or unreadable input keeps the default: the prompt never blocks setup.
+            if io::stdin().lock().read_line(&mut answer).unwrap_or(0) == 0 {
+                writeln!(out)?;
+                break;
+            }
+            match answer.trim().to_ascii_lowercase().as_str() {
+                "" | "1" | "concise" => return Ok(Self::Concise),
+                "2" | "verbose" => return Ok(Self::Verbose),
+                _ => writeln!(out, "Enter 1 for concise or 2 for verbose.")?,
+            }
+        }
+        writeln!(out, "No choice made. Using concise.")?;
+        Ok(Self::Concise)
+    }
+
+    /// Rules that name no default mode are concise, and stay as they are.
+    fn apply(self, skill: String) -> Result<String> {
+        if self == Self::Concise {
+            return Ok(skill);
+        }
+        ensure!(
+            skill.matches(CONCISE).count() == 1,
+            "These rules have no verbose mode. Update Marshal, then run marshal setup --mode verbose."
+        );
+        Ok(skill.replace(CONCISE, VERBOSE))
+    }
+}
 
 pub(super) fn destination(agent: &str) -> Option<&'static str> {
     match agent {
@@ -78,6 +151,13 @@ fn download() -> Result<String> {
             "--show-error",
             "--max-time",
             "30",
+            // A timeout, a reset or a busy server can pass on the next attempt.
+            "--retry",
+            "2",
+            "--retry-delay",
+            "2",
+            "--retry-max-time",
+            "90",
             "--max-filesize",
             "65536",
             &url,
@@ -110,6 +190,9 @@ struct Options {
     /// Preview file changes without writing or starting a scheduler.
     #[arg(long)]
     preview: bool,
+    /// Reply mode for every new session. Setup keeps the current mode without this option.
+    #[arg(long, value_enum, conflicts_with_all = ["refresh", "uninstall"])]
+    mode: Option<Mode>,
 }
 
 pub(crate) fn run(args: &[String]) -> Result<i32> {
@@ -134,6 +217,12 @@ pub(crate) fn run(args: &[String]) -> Result<i32> {
         println!("No managed report profile found.");
         return Ok(0);
     }
+    let first = HOSTS.iter().all(|agent| !state.agents.contains_key(*agent));
+    let stored = if state.reply_mode.as_deref() == Some("verbose") {
+        Mode::Verbose
+    } else {
+        Mode::Concise
+    };
     let selected = HOSTS.map(str::to_string);
     for agent in HOSTS {
         let custom = routes::custom_location(agent);
@@ -147,12 +236,37 @@ pub(crate) fn run(args: &[String]) -> Result<i32> {
             "Conflicting or absent installation for {agent}"
         );
     }
+    // Ask only when the installation can go ahead.
+    let interactive = io::stdin().is_terminal() && io::stdout().is_terminal();
+    let mode = match opts.mode {
+        Some(mode) => mode,
+        None if first && interactive && !opts.preview => Mode::ask()?,
+        None => stored,
+    };
+    let announce = !opts.uninstall && (first || opts.mode.is_some());
+    state.reply_mode = (mode == Mode::Verbose && !opts.uninstall).then(|| mode.name().to_owned());
     let skill = if opts.refresh {
         download()?
     } else {
         SKILL.into()
     };
     instructions(&skill)?;
+    // Published rules are concise. Only setup on this machine selects verbose.
+    ensure!(
+        !skill.contains(VERBOSE) && skill.matches(CONCISE).count() <= 1,
+        "Invalid reply mode in the report instructions"
+    );
+    // A daily refresh must not fail on rules that predate the modes: it keeps them concise.
+    let skill = if opts.refresh && !skill.contains(CONCISE) {
+        if mode == Mode::Verbose {
+            eprintln!(
+                "These rules name no reply mode, so replies are concise until the next update."
+            );
+        }
+        skill
+    } else {
+        mode.apply(skill)?
+    };
     let source = tempfile::tempdir()?;
     fs::write(source.path().join("SKILL.md"), skill)?;
     let mut changes = Vec::new();
@@ -176,8 +290,17 @@ pub(crate) fn run(args: &[String]) -> Result<i32> {
         schedule::plan(&home, !opts.offline && !opts.uninstall, &mut changes)?;
     }
     let scheduler_changed = changes.len() > profile_changes;
+    let notice = format!(
+        "Reply mode: {}. Change it with marshal setup --mode {}, or say \"{} mode\" in a session.",
+        mode.name(),
+        mode.other().name(),
+        mode.other().name()
+    );
     if changes.is_empty() {
         println!("Marshal reports are current.");
+        if announce {
+            println!("{notice}");
+        }
         return Ok(0);
     }
     for change in &changes {
@@ -210,6 +333,9 @@ pub(crate) fn run(args: &[String]) -> Result<i32> {
                 "Could not activate daily updates. Use marshal setup --offline for bundled rules.",
             ));
         }
+    }
+    if announce {
+        println!("{notice}");
     }
     Ok(0)
 }

@@ -25,6 +25,29 @@ Restart your agent. Marshal enables compact status reports in AGY, Codex, Claude
 OMP and OpenCode. It installs a daily rule refresh through launchd on macOS or a systemd
 user timer on Linux. AGY also needs Node.js for its session hook.
 
+## Reply modes
+
+Marshal has two reply modes. Setup shows them on the first installation and asks which one
+to use. Press Enter, or run it without a terminal, to keep concise.
+
+| Mode | Reply | Turn it on |
+| --- | --- | --- |
+| Concise (default) | The smallest reply that answers: one outcome sentence and three to five bullets for a question, a short report for a finished task. | `marshal setup --mode concise`, or say "concise mode" in a session. |
+| Verbose | An overview of about 100 to 180 words, then the complete detail: findings, architecture, workflow, a verification table and a reference section. | `marshal setup --mode verbose`, or say "verbose mode" in a session. |
+
+- `marshal setup --mode` changes the default of every new session. Setup without the option
+  and the daily refresh keep the mode that you chose.
+- A phrase in a session changes that session only.
+- One request can ask for the other mode: "in detail", "complete" or "tell me all about" gets
+  a verbose reply, and "brief" or "summary" gets a concise one.
+- The output device never changes the mode. A pipe, a capture or a missing terminal gets the
+  same reply as the terminal.
+- The prompt cannot block an installation. It accepts three answers, and it keeps concise
+  after a closed input. Pass `--mode` in a script that runs setup in a terminal.
+- The rules also give exact reply templates, a list of things never to write, the wording
+  for an empty, failed, partial or stale result, and a limit of two retries for a failure
+  that can pass on its own.
+
 Use `marshal setup --preview` to inspect the changes, `marshal setup --offline` for
 bundled instructions only, and `marshal setup --uninstall` to remove the integration.
 See [installation and update details](INSTALL.md) for file locations and conflicts.
@@ -64,13 +87,13 @@ cargo run --quiet -- report examples/stopped-orders.json --details --plain
 
 The [sample](examples/stopped-orders.json) illustrates the supplied design. Its paths are example references. Marshal prints the supplied facts without checking file existence or inferring a status from a command's exit code.
 
-- Use `--details` for technical notes, exact reference targets, and public activity.
+- Use `--details`, or its alias `--verbose`, for technical notes, exact reference targets, and public activity.
 - Write new integrations against the version 1 contract: `marshal report --schema` prints its JSON Schema, and [this sample](examples/stopped-orders.v1.json) uses it. It separates the task state from each check, records expected and observed results, and names who owns the next step. The older format of the first sample still renders.
 - Use `--check` to validate a report without printing it, and `--format markdown` for a host that renders Markdown.
 - Marshal never turns a doubtful report into a success. A success claim with a failed or pending required check renders as `CONFLICT`. A report that cannot be validated renders as `REPORT INCOMPLETE` with the outcome unknown.
 - Exit status: `0` when the report is accepted, `1` when Marshal rejected input and printed a fallback, `2` for a usage error.
 - Claude Code can also load this repository as a plugin: `/plugin marketplace add PyModel/Marshal`, then `/plugin install marshal@marshal`. The plugin applies the Marshal output style to every session and replaces your selected output style while it is enabled.
-- The first view is compact: one outcome, short bullets, one line per check, and each reference once. Verified reasons, per-item citations and the `details` text belong to the second layer. `--details` shows it, and so does `"detail_level": "full"` in a report whose user asked for the complete content. The level follows the request and never the output device: a pipe, a capture or a missing terminal gets the same compact view. `--export` and `--check` always keep the whole record.
+- The first view is compact: one outcome, short bullets, one line per check, and each reference once. Verified reasons, per-item citations and the `details` text belong to the second layer. `--details` shows it, and so does `"detail_level": "full"`, which an agent sets for a verbose reply. The level follows the request and never the output device: a pipe, a capture or a missing terminal gets the same compact view. `--export` and `--check` always keep the whole record.
 - Without `--width`, prose wraps at 88 columns or at the terminal width, whichever is smaller. An exact target such as a path or a command is never wrapped.
 - Use `--plain` for an undecorated transcript. Set a nonempty `NO_COLOR` to disable automatic color. Status labels remain visible.
 - Use `--stream` for successive JSON objects. Send only changes during routine progress. Include all open concerns in a requested snapshot.

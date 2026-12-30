@@ -67,6 +67,65 @@ test("enable six hosts, refresh, preserve user instructions and uninstall", t=>{
   for (const file of [...hosts.slice(1),hook]) assert.ok(!existsSync(path(file)));
 });
 
+test("concise is the default mode, and verbose lasts through a refresh", t=>{
+  const {path,run,inject,stub} = fixture(t);
+  const mode = () => inject().injectSteps[0].systemMessage.systemMessage.match(/Default mode: (\w+)\./)[1];
+  const manifest = () => JSON.parse(readFileSync(path(".marshal-install/manifest.json"),"utf8"));
+  // The first installation names the mode and how to change it.
+  assert.match(run(["--offline"]).stdout,/Reply mode: concise\. Change it with marshal setup --mode verbose/);
+  assert.equal(mode(),"concise");
+  assert.equal(manifest().reply_mode,undefined);
+  assert.doesNotMatch(run(["--offline"]).stdout,/Reply mode/);
+  assert.match(run(["--offline","--mode","verbose"]).stdout,/Reply mode: verbose\. Change it with marshal setup --mode concise/);
+  assert.equal(mode(),"verbose");
+  assert.equal(manifest().reply_mode,"verbose");
+  for (const file of hosts) {
+    const content = readFileSync(path(file),"utf8");
+    assert.match(content,/\nDefault mode: verbose\.\n/);
+    assert.doesNotMatch(content,/Default mode: concise/);
+  }
+  // Setup without the option, and a refresh, keep the chosen mode.
+  assert.match(run(["--offline"]).stdout,/current/);
+  writeFileSync(path("next"),skill+"\nNew report rule.\n");
+  stub("curl",'cat "$HOME/next"');
+  run(["--refresh"]);
+  assert.equal(mode(),"verbose");
+  assert.match(readFileSync(path(hosts[0]),"utf8"),/New report rule/);
+  // Rules that predate the modes still refresh. They are concise.
+  writeFileSync(path("next"),skill.replace("\nDefault mode: concise.\n","\n"));
+  run(["--refresh"]);
+  assert.doesNotMatch(readFileSync(path(hosts[0]),"utf8"),/Default mode/);
+  // Published rules that select verbose themselves, or name the mode twice, are refused.
+  const kept = readFileSync(path(hosts[0]),"utf8");
+  for (const bad of [skill.replace("Default mode: concise.","Default mode: verbose."),
+    skill+"\nDefault mode: concise.\n"]) {
+    writeFileSync(path("next"),bad);
+    run(["--refresh"],false);
+    assert.equal(readFileSync(path(hosts[0]),"utf8"),kept);
+  }
+  // Setup asks curl to retry a transient failure.
+  stub("curl",'echo "$*" > "$HOME/curl-args"; cat "$HOME/next"');
+  writeFileSync(path("next"),skill);
+  run(["--refresh"]);
+  assert.match(readFileSync(path("curl-args"),"utf8"),/--retry 2 --retry-delay 2 --retry-max-time 90/);
+  assert.equal(mode(),"verbose");
+  // A manifest that names concise explicitly is valid.
+  const file = path(".marshal-install/manifest.json");
+  writeFileSync(file,readFileSync(file,"utf8").replace('"reply_mode": "verbose"','"reply_mode": "loud"'));
+  run(["--offline"],false);
+  writeFileSync(file,readFileSync(file,"utf8").replace('"reply_mode": "loud"','"reply_mode": "verbose"'));
+  // The bundled rules bring the mode back.
+  run(["--offline"]);
+  assert.equal(mode(),"verbose");
+  run(["--offline","--mode","concise"]);
+  assert.equal(mode(),"concise");
+  assert.equal(manifest().reply_mode,undefined);
+  run(["--mode","loud"],false);
+  run(["--refresh","--mode","verbose"],false);
+  run(["--uninstall"]);
+  assert.ok(!existsSync(path(".marshal-install/manifest.json")));
+});
+
 test("conflicts and drift stop all changes", t=>{
   const {path,run}=fixture(t);
   symlinkSync(path("outside"),path(".omp"));

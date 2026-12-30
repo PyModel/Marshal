@@ -487,6 +487,23 @@ fn every_host_gets_the_same_instructions() {
     let skill = include_str!("../../skills/marshal-report/SKILL.md");
     let style = include_str!("../../output-styles/marshal.md");
     assert_eq!(body(skill), body(style));
+    // Setup switches the mode by this one line, so it must exist exactly once.
+    assert_eq!(skill.matches("\nDefault mode: concise.\n").count(), 1);
+    for section in [
+        "### Modes",
+        "### Concise replies",
+        "### Verbose replies",
+        "### Reply templates",
+        "### Never",
+        "### Empty, failed and stale results",
+        "### Check before you send",
+    ] {
+        assert_eq!(skill.matches(section).count(), 1, "{section}");
+    }
+    // Each example shows one request and its reply, and the set includes an empty result.
+    assert_eq!(skill.matches("<example>\nRequest: ").count(), 3);
+    assert_eq!(skill.matches("\n</example>\n").count(), 3);
+    assert!(skill.contains("No matching tests found."));
     assert!(style.contains("\nforce-for-plugin: true\n"));
     assert!(style.contains("\nkeep-coding-instructions: true\n"));
 }
@@ -559,6 +576,14 @@ fn the_full_view_keeps_the_requested_tree_and_check_context() -> Result<()> {
         assert!(full.contains(entry), "{entry} missing:\n{full}");
     }
     assert!(!full.contains("Use --details"));
+    // --verbose names the same view as the verbose reply mode.
+    assert_eq!(
+        full,
+        file(
+            "repository-inspection.v1.json",
+            &["--width", "80", "--verbose"]
+        )?
+    );
     Ok(())
 }
 

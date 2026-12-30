@@ -60,7 +60,7 @@ verify disabled >/dev/null
 agy plugin enable marshal
 verify enabled >/dev/null
 agy plugin uninstall marshal
-"$BIN" setup --offline
+"$BIN" setup --offline --mode concise
 installed=$(verify enabled)
 node "$installed/hooks/agy-always-on.mjs" <<< '{}' | grep -q 'User-facing reports'
 "$BIN" report --plain --width 80 "$EXAMPLE"

@@ -36,6 +36,9 @@ struct Record {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub(super) struct State {
     pub agents: BTreeMap<String, String>,
+    /// The reply mode of the report profile. Absent means concise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reply_mode: Option<String>,
     resources: BTreeMap<String, Record>,
     version: u8,
 }
@@ -264,6 +267,7 @@ impl State {
         let Some(bytes) = read(&safe_path(root, files::MANIFEST)?)? else {
             return Ok(Self {
                 agents: BTreeMap::new(),
+                reply_mode: None,
                 resources: BTreeMap::new(),
                 version: 1,
             });
@@ -276,6 +280,13 @@ impl State {
         let resources = value["resources"]
             .as_object()
             .context("Invalid installation manifest")?;
+        ensure!(
+            matches!(
+                value.get("reply_mode").map(|mode| mode.as_str()),
+                None | Some(Some("concise" | "verbose"))
+            ),
+            "Invalid reply mode in manifest"
+        );
         for (agent, mode) in agents {
             ensure!(
                 mode.as_str()

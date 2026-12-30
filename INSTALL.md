@@ -69,6 +69,9 @@ After `marshal setup`, the report rules are on by default in every new AGY sessi
 - **Now** · Run `marshal setup --refresh` for current rules. A failed download leaves your
   installed rules in place. Run the Cargo installation line again to upgrade the binary,
   native hooks and bundled assets.
+- **Reply mode** · Run `marshal setup --mode verbose` or `marshal setup --mode concise` to
+  change the default of every new session. The manifest records a verbose choice, so setup
+  and the daily refresh keep it. See [reply modes](README.md#reply-modes).
 - **Local rules** · Run `marshal setup --offline` to restore the bundled version and remove
   daily updates. This works from a checkout before the remote has a main branch.
 - **Remove** · Run `marshal setup --uninstall` before `cargo uninstall marshal`. The first
