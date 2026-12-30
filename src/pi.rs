@@ -389,8 +389,12 @@ impl RpcClient {
                 })?
             }
         };
+        // A host stops on request either by dying of SIGTERM or through a handler that exits
+        // with the shell's code for it, 128 + 15.
         #[cfg(unix)]
-        let stopped = asked && std::os::unix::process::ExitStatusExt::signal(&status) == Some(15);
+        let stopped = asked
+            && (std::os::unix::process::ExitStatusExt::signal(&status) == Some(15)
+                || status.code() == Some(143));
         #[cfg(not(unix))]
         let stopped = asked;
         ensure!(

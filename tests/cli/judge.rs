@@ -300,7 +300,7 @@ fn a_case_without_a_task_is_refused_before_any_judge_call() -> anyhow::Result<()
     // The runner leaves a file behind when it is called.
     fs::write(
         dir.path().join("config"),
-        json!({"local":{"command":["touch","called"]}}).to_string(),
+        json!({"local":{"command":["touch",dir.path().join("called")]}}).to_string(),
     )?;
     fs::write(dir.path().join("cases"), r#"{"id":"one","prompt":"  "}"#)?;
     let rows = ["candidate", "baseline"]
@@ -329,8 +329,27 @@ fn a_case_without_a_task_is_refused_before_any_judge_call() -> anyhow::Result<()
     );
     assert!(!dir.path().join("called").exists());
 
-    // A missing rubric names its file.
+    // Control: with a task, the same setup does call the runner.
     fs::write(dir.path().join("cases"), r#"{"id":"one","prompt":"Task"}"#)?;
+    Command::new(env!("CARGO_BIN_EXE_marshal"))
+        .current_dir(dir.path())
+        .args([
+            "judge",
+            "--runner-config",
+            "config",
+            "--runner",
+            "local",
+            "--responses",
+            "responses",
+            "--cases",
+            "cases",
+            "--output",
+            "scores",
+        ])
+        .output()?;
+    assert!(dir.path().join("called").exists());
+
+    // A missing rubric names its file.
     let result = Command::new(env!("CARGO_BIN_EXE_marshal"))
         .current_dir(dir.path())
         .args([
