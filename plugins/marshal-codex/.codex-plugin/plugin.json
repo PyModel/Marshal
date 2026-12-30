@@ -1,6 +1,5 @@
 {
   "name": "marshal",
-  "version": "0.1.0",
   "description": "Clear, hierarchical and reliable coding-agent reports by default.",
   "author": {
     "name": "elkaix",
@@ -10,7 +9,7 @@
   "repository": "https://github.com/PyModel/Marshal",
   "license": "MIT",
   "skills": "./skills/",
-  "hooks": "./hooks/codex.json",
+  "hooks": "./hooks/hooks.json",
   "interface": {
     "displayName": "Marshal",
     "shortDescription": "Short, clear and honest replies",
@@ -22,7 +21,7 @@
     ],
     "websiteURL": "https://github.com/PyModel/Marshal",
     "brandColor": "#087D68",
-    "composerIcon": "./plugins/marshal/logo.png",
-    "logo": "./plugins/marshal/logo.png"
+    "composerIcon": "./logo.png",
+    "logo": "./logo.png"
   }
 }

@@ -1,5 +1,55 @@
 # Install Marshal
 
+There are two ways. Choose one for each agent, or the agent can load the rules twice.
+
+- **As a plugin** · Each agent installs Marshal with its own plugin manager. No Rust needed.
+- **With `marshal setup`** · The `marshal` command writes the rules. It also covers OpenCode
+  and the verbose default.
+
+## Install as a plugin
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/PyModel/Marshal/main/install.sh | sh
+```
+
+The script runs the commands below for each agent on PATH. Name agents to limit it:
+`| sh -s -- claude codex`. It skips an agent that `marshal setup` manages. Run it again at any
+time. Start a new session afterward.
+
+| Agent | Install | Remove |
+| --- | --- | --- |
+| Claude Code | `claude plugin marketplace add PyModel/Marshal`<br>`claude plugin install marshal@marshal` | `claude plugin uninstall marshal@marshal` |
+| Codex | `codex plugin marketplace add PyModel/Marshal`<br>`codex plugin add marshal@marshal` | `codex plugin remove marshal@marshal` |
+| AGY | `agy plugin install https://github.com/PyModel/Marshal` | `agy plugin uninstall marshal` |
+| Pi | `pi install git:github.com/PyModel/Marshal` | `pi remove git:github.com/PyModel/Marshal` |
+| OMP | `omp plugin marketplace add PyModel/Marshal`<br>`omp plugin install marshal@marshal` | `omp plugin uninstall marshal@marshal` |
+
+Codex does not run the hook of a new plugin until you trust it. Open `/hooks` in Codex and
+trust the Marshal hook. The hook only prints the rules file. Codex asks again after an update
+changes the Marshal rules or skills, and it skips the rules until you approve. For Codex without
+these reviews, use `marshal setup --hosts codex` instead.
+
+### How the plugin updates
+
+| Agent | What updates it | What it follows |
+| --- | --- | --- |
+| Claude Code | Claude Code, after a session starts. The script turns this on. By hand, use `/plugin` > Marketplaces > marshal > Auto-update. | Releases |
+| Codex | Codex, when it starts. New rules need your review in `/hooks`. | `main` |
+| AGY, Pi, OMP | Marshal, once a day. A new session runs the agent's own update command in the background. AGY needs Node.js for this. | `main` |
+
+- **When it applies** · A session keeps the rules it started with. The next one loads the update.
+- **Without a network** · The installed version stays, and Marshal tries again the next day.
+- **Turn it off** · Set `MARSHAL_AUTO_UPDATE=0` for AGY, Pi and OMP. In Claude Code, turn off
+  Auto-update for the marketplace.
+- **Now** · Run the install script again for AGY and Codex. For the others, run
+  `claude plugin marketplace update marshal && claude plugin update marshal@marshal`,
+  `pi update --extension git:github.com/PyModel/Marshal`, or
+  `omp plugin marketplace update marshal && omp plugin upgrade marshal@marshal`.
+- **Trust** · An update brings new instructions and hook code from this repository. Treat its
+  maintainers as trusted authors.
+
+## Install with marshal setup
+
 Run this line from the repository root as your normal user. Put Cargo's bin directory on PATH first.
 
 ```sh
@@ -67,8 +117,8 @@ After `marshal setup`, the report rules are on by default in every new AGY sessi
 | Remove | `marshal setup --uninstall` | Removes Marshal from every agent. Add `--hosts agy` to remove it from AGY only. |
 | Check | `marshal manage-install status --agent agy --user` | Compares the installed files with the manifest. |
 
-- A plugin installed with `agy plugin install` gets no flag file. The plugin and its skills
-  load, but the rules are not added by default. Create the flag file to turn them on.
+- A plugin installed with `agy plugin install` does not use the flag file. AGY loads its rules
+  from `rules/AGENTS.md` while the plugin is enabled.
 - A change applies to new sessions only. A session keeps the rules it started with, and no
   command inside a session removes them.
 - The hook needs Node.js. Without it the hook cannot run, so no rules are added.

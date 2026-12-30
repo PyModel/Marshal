@@ -31,7 +31,7 @@ install_one() {
       ;;
     codex)
       codex plugin marketplace add "$repo" && codex plugin add marshal@marshal || return 1
-      echo "codex: open /hooks once and trust the Marshal hook. Codex skips the rules until then."
+      echo "codex: open /hooks and trust the Marshal hook. Codex skips the rules until then."
       ;;
     agy) agy plugin install "https://github.com/$repo" ;;
     pi) pi install "git:github.com/$repo" ;;

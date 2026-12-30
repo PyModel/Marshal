@@ -9,6 +9,7 @@ import { spawnSync } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 
 const repo = resolve(".");
+const codex = "plugins/marshal-codex";
 const rules = readFileSync("rules/AGENTS.md", "utf8");
 const json = file => JSON.parse(readFileSync(file, "utf8"));
 const TWO_DAYS_AGO = new Date(Date.now() - 48 * 60 * 60 * 1000);
@@ -48,21 +49,27 @@ function fixture(t) {
 test("every host loads the same rules, and every manifest has the same version", () => {
   const style = readFileSync("output-styles/marshal.md", "utf8");
   assert.equal(style.slice(style.indexOf("\n---\n") + 5).trimStart(), rules);
-  const { version } = json("package.json");
-  for (const file of [".claude-plugin/plugin.json", ".codex-plugin/plugin.json", "plugin.json"]) {
-    assert.equal(json(file).version, version, file);
+  for (const file of ["rules/AGENTS.md", "skills/marshal/SKILL.md", "skills/marshal-report/SKILL.md"]) {
+    assert.equal(readFileSync(join(codex, file), "utf8"), readFileSync(file, "utf8"), file);
   }
+  const { version } = json("package.json");
+  for (const file of [".claude-plugin/plugin.json", "plugin.json"]) assert.equal(json(file).version, version, file);
   assert.equal(json(".claude-plugin/marketplace.json").plugins[0].version, version);
   // The release bot must raise each of them, or the hosts see no new version.
   const bumped = json("release-please-config.json").packages["."]["extra-files"].map(file => file.path);
-  for (const file of [".claude-plugin/plugin.json", ".claude-plugin/marketplace.json", ".codex-plugin/plugin.json",
-    "plugin.json", "package.json"]) assert.ok(bumped.includes(file), file);
+  for (const file of [".claude-plugin/plugin.json", ".claude-plugin/marketplace.json", "plugin.json", "package.json"]) {
+    assert.ok(bumped.includes(file), file);
+  }
+  // Codex asks for a new review when any file of its plugin changes, so a release alone changes none.
+  assert.equal(json(".agents/plugins/marketplace.json").plugins[0].source.path, "./" + codex);
+  assert.equal(json(join(codex, ".codex-plugin/plugin.json")).version, undefined);
+  assert.ok(!bumped.some(file => file.startsWith(codex)));
 });
 
 test("the Codex hook prints the rules, unless marshal setup already installed them", t => {
   const { path, env, run } = fixture(t);
-  const hook = json(json(".codex-plugin/plugin.json").hooks).hooks.SessionStart[0].hooks[0];
-  const start = extra => run("/bin/sh", ["-c", hook.command], { env: { ...env, PLUGIN_ROOT: repo, ...extra } }).stdout;
+  const hook = json(join(codex, "hooks/hooks.json")).hooks.SessionStart[0].hooks[0];
+  const start = extra => run("/bin/sh", ["-c", hook.command], { env: { ...env, PLUGIN_ROOT: join(repo, codex), ...extra } }).stdout;
   assert.equal(start(), rules);
   // Codex cuts a longer message. Four bytes for each token is its own estimate.
   assert.ok(rules.length / 4 < hook.additionalContextLimit);

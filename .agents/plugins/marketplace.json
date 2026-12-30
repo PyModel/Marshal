@@ -8,7 +8,7 @@
       "name": "marshal",
       "source": {
         "source": "local",
-        "path": "./"
+        "path": "./plugins/marshal-codex"
       },
       "policy": {
         "installation": "AVAILABLE",

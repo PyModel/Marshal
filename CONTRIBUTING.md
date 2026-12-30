@@ -30,8 +30,12 @@ model task. Include the CLI versions and any checks you could not run.
 
 - Edit the default instructions in [the report skill](skills/marshal-report/SKILL.md). Rules that
   every reply needs go above its `## On-demand rules` heading, and a test keeps that part
-  under 12,500 bytes. Copy that part into `output-styles/marshal.md`, which a test compares.
+  under 12,500 bytes. Copy that part into `output-styles/marshal.md` and `rules/AGENTS.md`. Copy the rules and both skills into
+  `plugins/marshal-codex/`. Tests compare all of them.
   Keep the report JSON schema, fixtures and stream examples in sync.
+- The repository root is the plugin for Claude Code, AGY, Pi and OMP. Codex has its own small
+  plugin in `plugins/marshal-codex/`, because every changed file there makes each user review
+  the hook again. Keep other files and a version number out of it.
 - Keep host paths and ownership checks in `src/install/`. Test repeated runs, changed
   files, offline operation, partial failures and removal.
 - Keep the optional accessibility skill and its Cursor copy synchronized under
