@@ -1,0 +1,26 @@
+{
+  "name": "marshal",
+  "version": "0.1.0",
+  "description": "Clear, hierarchical and reliable coding-agent reports by default.",
+  "author": "elkaix (PyModel LLC)",
+  "license": "MIT",
+  "homepage": "https://github.com/PyModel/Marshal",
+  "repository": "github:PyModel/Marshal",
+  "private": true,
+  "keywords": [
+    "pi-package"
+  ],
+  "omp": {
+    "extensions": [
+      "./extensions/marshal-report.ts"
+    ]
+  },
+  "pi": {
+    "extensions": [
+      "./extensions/marshal-report.ts"
+    ],
+    "skills": [
+      "./skills"
+    ]
+  }
+}
