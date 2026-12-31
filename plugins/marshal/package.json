@@ -7,12 +7,20 @@
   "homepage": "https://github.com/PyModel/Marshal",
   "private": true,
   "main": "./.opencode/plugins/marshal.mjs",
-  "keywords": ["pi-package"],
+  "keywords": [
+    "pi-package"
+  ],
   "omp": {
-    "extensions": ["./extensions/marshal.ts"]
+    "extensions": [
+      "./extensions/marshal.ts"
+    ]
   },
   "pi": {
-    "extensions": ["./extensions/marshal.ts"],
-    "skills": ["./skills"]
+    "extensions": [
+      "./extensions/marshal.ts"
+    ],
+    "skills": [
+      "./skills"
+    ]
   }
 }

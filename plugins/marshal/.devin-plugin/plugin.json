@@ -9,5 +9,10 @@
   "homepage": "https://github.com/PyModel/Marshal",
   "repository": "https://github.com/PyModel/Marshal",
   "license": "MIT",
-  "keywords": ["adhd", "output-style", "productivity", "formatting"]
+  "keywords": [
+    "adhd",
+    "output-style",
+    "productivity",
+    "formatting"
+  ]
 }
