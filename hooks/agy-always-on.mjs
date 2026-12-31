@@ -16,7 +16,7 @@ try {
   if (native && fs.readFileSync(path.join(root, ".git", "config"), "utf8").includes(source)) {
     const { autoUpdate } = await import("./auto-update.mjs");
     const stamp = path.join(os.homedir(), ".gemini", "antigravity-cli", ".marshal-update");
-    autoUpdate(stamp, "agy plugin install " + source);
+    autoUpdate(stamp, "agy plugin install " + source + "/tree/stable");
   }
   const flag = path.join(os.homedir(), ".gemini", "antigravity-cli", ".marshal-always");
   if (!native && fs.existsSync(flag)) {

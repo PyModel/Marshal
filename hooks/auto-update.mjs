@@ -1,5 +1,6 @@
 // AGY, Pi and OMP do not update a plugin from GitHub by themselves. Once a day, a new session
-// starts the host's own update command in the background. The next session loads the result.
+// starts the host's own update command in the background. It fetches the latest release from the
+// stable branch, and the next session loads the result.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";

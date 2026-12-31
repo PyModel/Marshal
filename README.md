@@ -58,14 +58,14 @@ AGY, Codex, Claude Code, Pi, OMP and OpenCode. One command sets up the ones you 
 ### As a plugin
 
 This line installs Marshal in every agent it finds: Claude Code, Codex, AGY, Pi and OMP.
-It needs no Rust.
+It needs no Rust. It works from release 0.2.0 on.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/PyModel/Marshal/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/PyModel/Marshal/stable/install.sh | sh
 ```
 
 - **Some agents only** · End the line with `| sh -s -- claude codex`.
-- **Updates** · All five agents get updates automatically.
+- **Updates** · All five agents get each new release automatically.
 - **Codex** · Open `/hooks` and trust the Marshal hook. Codex skips the rules until then, and it
   asks again when an update changes them.
 - **By hand** · See the [commands for each agent](INSTALL.md#install-as-a-plugin).

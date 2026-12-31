@@ -1,0 +1,18 @@
+{
+  "name": "marshal",
+  "owner": {
+    "name": "PyModel LLC"
+  },
+  "plugins": [
+    {
+      "name": "marshal",
+      "source": {
+        "source": "github",
+        "repo": "PyModel/Marshal",
+        "ref": "stable"
+      },
+      "description": "Clear, hierarchical and reliable coding-agent reports by default.",
+      "category": "productivity"
+    }
+  ]
+}

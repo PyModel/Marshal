@@ -54,12 +54,13 @@ test("every host loads the same rules, and every manifest has the same version",
   }
   const { version } = json("package.json");
   for (const file of [".claude-plugin/plugin.json", "plugin.json"]) assert.equal(json(file).version, version, file);
-  assert.equal(json(".claude-plugin/marketplace.json").plugins[0].version, version);
   // The release bot must raise each of them, or the hosts see no new version.
   const bumped = json("release-please-config.json").packages["."]["extra-files"].map(file => file.path);
-  for (const file of [".claude-plugin/plugin.json", ".claude-plugin/marketplace.json", "plugin.json", "package.json"]) {
+  for (const file of [".claude-plugin/plugin.json", "plugin.json", "package.json"]) {
     assert.ok(bumped.includes(file), file);
   }
+  // Updates follow releases. OMP takes the branch from its catalog, the others from install.sh.
+  assert.equal(json(".omp-plugin/marketplace.json").plugins[0].source.ref, "stable");
   // Codex asks for a new review when any file of its plugin changes, so a release alone changes none.
   assert.equal(json(".agents/plugins/marketplace.json").plugins[0].source.path, "./" + codex);
   assert.equal(json(join(codex, ".codex-plugin/plugin.json")).version, undefined);
@@ -149,7 +150,7 @@ test("the AGY plugin updates itself, and never adds a second copy of the rules",
   assert.deepEqual(start(), {});
   utimesSync(stamp, TWO_DAYS_AGO, TWO_DAYS_AGO);
   assert.deepEqual(start(), {});
-  assert.deepEqual(await recorded(1), ["agy plugin install https://github.com/PyModel/Marshal"]);
+  assert.deepEqual(await recorded(1), ["agy plugin install https://github.com/PyModel/Marshal/tree/stable"]);
   assert.deepEqual(start(), {});
   await delay(300);
   assert.equal(calls().length, 1);
@@ -165,11 +166,12 @@ test("install.sh installs in the agents it finds and leaves the others alone", t
   mkdirSync(path(".claude"));
   declare();
   // An agent that reads its input must not swallow the rest of the script.
-  for (const name of ["claude", "agy", "omp"]) stub(name, "cat >/dev/null");
+  for (const name of ["claude", "codex", "agy", "pi", "omp"]) stub(name, "cat >/dev/null");
   let result = install();
   assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(calls(), ["claude plugin marketplace add PyModel/Marshal", "claude plugin install marshal@marshal",
-    "agy plugin install https://github.com/PyModel/Marshal",
+  assert.deepEqual(calls(), ["claude plugin marketplace add PyModel/Marshal#stable", "claude plugin install marshal@marshal",
+    "codex plugin marketplace add PyModel/Marshal --ref stable", "codex plugin add marshal@marshal",
+    "agy plugin install https://github.com/PyModel/Marshal/tree/stable", "pi install git:github.com/PyModel/Marshal@stable",
     "omp plugin marketplace add PyModel/Marshal", "omp plugin install marshal@marshal"]);
   assert.equal(json(settings).extraKnownMarketplaces.marshal.autoUpdate, true);
   assert.equal(json(settings).model, "kept");
@@ -193,6 +195,7 @@ test("install.sh installs in the agents it finds and leaves the others alone", t
   assert.equal(result.status, 1);
   assert.match(result.stderr, /claude: installation failed/);
   assert.match(result.stdout, /omp: installed/);
+  rmSync(path("bin/pi"));
   assert.equal(install("pi").status, 1);
   assert.equal(install("nope").status, 2);
 });

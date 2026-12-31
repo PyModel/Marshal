@@ -1,9 +1,11 @@
 #!/bin/sh
 # Install the Marshal plugin in every coding agent on this computer, with automatic updates.
-#   curl -fsSL https://raw.githubusercontent.com/PyModel/Marshal/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/PyModel/Marshal/stable/install.sh | sh
 # Name agents to limit it: ... | sh -s -- claude codex
 set -u
 repo=PyModel/Marshal
+# This branch moves only when a release is published.
+branch=stable
 manifest="$HOME/.marshal-install/manifest.json"
 failed=0
 installed=0
@@ -26,15 +28,15 @@ claude_updates() {
 install_one() {
   case $1 in
     claude)
-      claude plugin marketplace add "$repo" && claude plugin install marshal@marshal || return 1
+      claude plugin marketplace add "$repo#$branch" && claude plugin install marshal@marshal || return 1
       claude_updates || echo "claude: turn on updates in /plugin > Marketplaces > marshal > Auto-update."
       ;;
     codex)
-      codex plugin marketplace add "$repo" && codex plugin add marshal@marshal || return 1
+      codex plugin marketplace add "$repo" --ref "$branch" && codex plugin add marshal@marshal || return 1
       echo "codex: open /hooks and trust the Marshal hook. Codex skips the rules until then."
       ;;
-    agy) agy plugin install "https://github.com/$repo" ;;
-    pi) pi install "git:github.com/$repo" ;;
+    agy) agy plugin install "https://github.com/$repo/tree/$branch" ;;
+    pi) pi install "git:github.com/$repo@$branch" ;;
     omp) omp plugin marketplace add "$repo" && omp plugin install marshal@marshal ;;
   esac
 }

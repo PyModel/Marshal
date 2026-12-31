@@ -63,5 +63,7 @@ so that the bot can build the changelog.
 - `release-please.yml` keeps one release pull request open. Merging it creates a draft
   release and its tag.
 - `homebrew-tap.yml` copies the generated formula to `PyModel/homebrew-tap` after a release.
+- `stable.yml` moves the `stable` branch to the tag of a published release. The plugins install
+  and update from that branch, so do not push to it.
 - `release.yml` builds the binaries for that tag and publishes the release. `dist` generates
   this file: change `dist-workspace.toml`, then run `dist generate`.

@@ -8,8 +8,7 @@
       "name": "marshal",
       "source": "./",
       "description": "Clear, hierarchical and reliable coding-agent reports by default.",
-      "category": "productivity",
-      "version": "0.1.0"
+      "category": "productivity"
     }
   ]
 }

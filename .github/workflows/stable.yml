@@ -1,0 +1,64 @@
+name: Stable
+
+# The plugins install and update from the stable branch. It moves only here, to the tag of a
+# published release, so a merge into main reaches nobody before the next release.
+on:
+  # The Release workflow publishes with GITHUB_TOKEN, which starts no release event.
+  workflow_run:
+    workflows: ["Release"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Published release tag (e.g. v0.3.0)"
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: stable
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    name: Move stable to the release
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || (github.event.workflow_run.conclusion == 'success'
+          && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag || github.event.workflow_run.head_branch }}
+    steps:
+      - name: Check that the release is published
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Not a release tag: ${TAG}"
+            exit 1
+          fi
+          state="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease --jq '.isDraft or .isPrerelease')"
+          if [[ "$state" != "false" ]]; then
+            echo "::error::${TAG} is a draft or a prerelease"
+            exit 1
+          fi
+
+      - name: Checkout the release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          fetch-depth: 0
+
+      - name: Fast-forward stable
+        run: |
+          if git merge-base --is-ancestor HEAD origin/stable 2>/dev/null; then
+            echo "::notice::stable already contains ${TAG}"
+            exit 0
+          fi
+          # Without force, Git refuses any move that is not a fast-forward.
+          git push origin HEAD:refs/heads/stable
