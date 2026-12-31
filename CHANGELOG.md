@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.0](https://github.com/PyModel/Marshal/compare/v0.1.0...v0.2.0) (2026-12-31)
+
+
+### Features
+
+* native plugins that update with each release ([2ae0123](https://github.com/PyModel/Marshal/commit/2ae01237e838c6ffbff7c2f3cbaff96b5d2ad1fc))
+* plugins follow releases through a stable branch ([2742a08](https://github.com/PyModel/Marshal/commit/2742a08c49b7b98ae8fc57ae27c48432def84e0a))
+
+
+### Bug Fixes
+
+* a second run of install.sh brings every agent to the latest release ([7985586](https://github.com/PyModel/Marshal/commit/7985586e9f5e38a3a46fad8b83f6d834d1f4e70b))
+
 ## 0.1.0 (2026-12-30)
 
 
