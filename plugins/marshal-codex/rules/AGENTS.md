@@ -149,4 +149,3 @@ A verbose reply is complete and still easy to navigate. Before you write one, or
 - **One finding, one block** · A short heading, the observation in one plain sentence, the consequence or the next step in a second sentence, and the source on its own line.
 - **No wide tables** · Use labeled rows. A table is allowed only when every cell holds a few words.
 - **Bold sparingly** · Section titles, finding titles and status labels only.
-

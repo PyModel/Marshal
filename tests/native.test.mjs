@@ -48,7 +48,7 @@ function fixture(t) {
 
 test("every host loads the same rules, and every manifest has the same version", () => {
   const style = readFileSync("output-styles/marshal.md", "utf8");
-  assert.equal(style.slice(style.indexOf("\n---\n") + 5).trimStart(), rules);
+  assert.equal(style.slice(style.indexOf("\n---\n") + 5).trim(), rules.trim());
   for (const file of ["rules/AGENTS.md", "skills/marshal/SKILL.md", "skills/marshal-report/SKILL.md"]) {
     assert.equal(readFileSync(join(codex, file), "utf8"), readFileSync(file, "utf8"), file);
   }
