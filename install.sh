@@ -25,19 +25,27 @@ claude_updates() {
   ' "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json" 2>/dev/null
 }
 
+# Each agent gets the latest release, also when the plugin is already there.
 install_one() {
   case $1 in
     claude)
-      claude plugin marketplace add "$repo#$branch" && claude plugin install marshal@marshal || return 1
+      claude plugin marketplace add "$repo#$branch" &&
+        claude plugin marketplace update marshal && claude plugin install marshal@marshal &&
+        claude plugin update marshal@marshal || return 1
       claude_updates || echo "claude: turn on updates in /plugin > Marketplaces > marshal > Auto-update."
       ;;
     codex)
-      codex plugin marketplace add "$repo" --ref "$branch" && codex plugin add marshal@marshal || return 1
+      codex plugin marketplace add "$repo" --ref "$branch" &&
+        codex plugin marketplace upgrade marshal && codex plugin add marshal@marshal || return 1
       echo "codex: open /hooks and trust the Marshal hook. Codex skips the rules until then."
       ;;
     agy) agy plugin install "https://github.com/$repo/tree/$branch" ;;
-    pi) pi install "git:github.com/$repo@$branch" ;;
-    omp) omp plugin marketplace add "$repo" && omp plugin install marshal@marshal ;;
+    pi) pi install "git:github.com/$repo@$branch" && pi update --extension "git:github.com/$repo" ;;
+    omp)
+      # The add command refuses a marketplace that is already there.
+      omp plugin marketplace add "$repo" || omp plugin marketplace update marshal || return 1
+      omp plugin install --force marshal@marshal
+      ;;
   esac
 }
 

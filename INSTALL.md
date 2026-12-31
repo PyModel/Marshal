@@ -44,10 +44,7 @@ moves only when a release is published. A merge into `main` changes nothing for 
 - **Without a network** · The installed version stays, and Marshal tries again the next day.
 - **Turn it off** · Set `MARSHAL_AUTO_UPDATE=0` for AGY, Pi and OMP. In Claude Code, turn off
   Auto-update for the marketplace.
-- **Now** · Run the install script again for AGY and Codex. For the others, run
-  `claude plugin marketplace update marshal && claude plugin update marshal@marshal`,
-  `pi update --extension git:github.com/PyModel/Marshal`, or
-  `omp plugin marketplace update marshal && omp plugin upgrade marshal@marshal`.
+- **Now** · Run the install script again. It brings every agent to the latest release.
 - **Trust** · A release brings new instructions and hook code from this repository. Treat its
   maintainers as trusted authors.
 

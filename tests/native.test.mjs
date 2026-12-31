@@ -169,10 +169,18 @@ test("install.sh installs in the agents it finds and leaves the others alone", t
   for (const name of ["claude", "codex", "agy", "pi", "omp"]) stub(name, "cat >/dev/null");
   let result = install();
   assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(calls(), ["claude plugin marketplace add PyModel/Marshal#stable", "claude plugin install marshal@marshal",
-    "codex plugin marketplace add PyModel/Marshal --ref stable", "codex plugin add marshal@marshal",
+  assert.deepEqual(calls(), ["claude plugin marketplace add PyModel/Marshal#stable", "claude plugin marketplace update marshal",
+    "claude plugin install marshal@marshal", "claude plugin update marshal@marshal",
+    "codex plugin marketplace add PyModel/Marshal --ref stable", "codex plugin marketplace upgrade marshal",
+    "codex plugin add marshal@marshal",
     "agy plugin install https://github.com/PyModel/Marshal/tree/stable", "pi install git:github.com/PyModel/Marshal@stable",
-    "omp plugin marketplace add PyModel/Marshal", "omp plugin install marshal@marshal"]);
+    "pi update --extension git:github.com/PyModel/Marshal",
+    "omp plugin marketplace add PyModel/Marshal", "omp plugin install --force marshal@marshal"]);
+  // OMP refuses to add a marketplace twice. A second run then refreshes the catalog.
+  stub("omp", 'case "$*" in *"marketplace add"*) exit 1 ;; esac');
+  result = install("omp");
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(calls().slice(-2), ["omp plugin marketplace update marshal", "omp plugin install --force marshal@marshal"]);
   assert.equal(json(settings).extraKnownMarketplaces.marshal.autoUpdate, true);
   assert.equal(json(settings).model, "kept");
   // The user's own choice stays.
