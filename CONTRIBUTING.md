@@ -30,8 +30,12 @@ model task. Include the CLI versions and any checks you could not run.
 
 - Edit the default instructions in [the report skill](skills/marshal-report/SKILL.md). Rules that
   every reply needs go above its `## On-demand rules` heading, and a test keeps that part
-  under 12,500 bytes. Copy that part into `output-styles/marshal.md`, which a test compares.
+  under 12,500 bytes. Copy that part into `output-styles/marshal.md` and `rules/AGENTS.md`. Copy the rules and both skills into
+  `plugins/marshal-codex/`. Tests compare all of them.
   Keep the report JSON schema, fixtures and stream examples in sync.
+- The repository root is the plugin for Claude Code, AGY, Pi and OMP. Codex has its own small
+  plugin in `plugins/marshal-codex/`, because every changed file there makes each user review
+  the hook again. Keep other files and a version number out of it.
 - Keep host paths and ownership checks in `src/install/`. Test repeated runs, changed
   files, offline operation, partial failures and removal.
 - Keep the optional accessibility skill and its Cursor copy synchronized under
@@ -59,5 +63,7 @@ so that the bot can build the changelog.
 - `release-please.yml` keeps one release pull request open. Merging it creates a draft
   release and its tag.
 - `homebrew-tap.yml` copies the generated formula to `PyModel/homebrew-tap` after a release.
+- `stable.yml` moves the `stable` branch to the tag of a published release. The plugins install
+  and update from that branch, so do not push to it.
 - `release.yml` builds the binaries for that tag and publishes the release. `dist` generates
   this file: change `dist-workspace.toml`, then run `dist generate`.

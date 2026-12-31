@@ -110,6 +110,11 @@
           "type": "json",
           "path": "plugins/marshal/qwen-extension.json",
           "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "package.json",
+          "jsonpath": "$.version"
         }
       ]
     }

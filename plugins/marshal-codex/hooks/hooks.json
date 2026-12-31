@@ -1,0 +1,19 @@
+{
+  "description": "Adds the reply rules to each session, unless marshal setup already put them in AGENTS.md.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact|fork",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "grep -qs 'marshal:managed:start' \"${CODEX_HOME:-$HOME/.codex}/AGENTS.md\" || cat \"$PLUGIN_ROOT/rules/AGENTS.md\"",
+            "timeout": 10,
+            "additionalContextLimit": 5000,
+            "statusMessage": "Loading the Marshal reply rules"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -117,7 +117,7 @@ jobs:
       - name: ShellCheck
         if: runner.os == 'Linux'
         timeout-minutes: 2
-        run: shellcheck tests/agy.sh
+        run: shellcheck tests/agy.sh install.sh
 
       - name: Failure diagnostics
         if: failure()

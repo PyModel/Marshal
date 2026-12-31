@@ -1,0 +1,27 @@
+{
+  "name": "marshal",
+  "description": "Clear, hierarchical and reliable coding-agent reports by default.",
+  "author": {
+    "name": "elkaix",
+    "url": "https://github.com/PyModel/Marshal"
+  },
+  "homepage": "https://github.com/PyModel/Marshal",
+  "repository": "https://github.com/PyModel/Marshal",
+  "license": "MIT",
+  "skills": "./skills/",
+  "hooks": "./hooks/hooks.json",
+  "interface": {
+    "displayName": "Marshal",
+    "shortDescription": "Short, clear and honest replies",
+    "longDescription": "Every reply starts with the outcome, stays short, says what passed, failed or did not run, and names your next action.",
+    "developerName": "PyModel LLC",
+    "category": "Productivity",
+    "capabilities": [
+      "Instructions"
+    ],
+    "websiteURL": "https://github.com/PyModel/Marshal",
+    "brandColor": "#087D68",
+    "composerIcon": "./logo.png",
+    "logo": "./logo.png"
+  }
+}
