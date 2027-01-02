@@ -34,8 +34,8 @@ Reply modes (`concise` and `verbose`) govern replies to the user only. Plain Eng
 ## Layout, links and decisions
 
 - State the result in the first sentence. Never restate the user's request in a direct reply. Name the topic in sentence two only in standalone text where the reader cannot see the request.
-- If a text has three facts or fewer, write plain sentences without labels or headings. Keep each required decision on its own line.
-- Group more than three facts under Marshal's canonical report sections (`Your action`, `Needs attention`, `Changes`, `Verification`, `Next`, `Evidence`) or short bold labels (three words or fewer). Add no extra headings beyond Marshal or the project's template.
+- In a concise reply with three facts or fewer, write plain sentences without labels or headings. Keep each required decision on its own line.
+- In a concise reply with over three facts, use Marshal's report sections (`Your action`, `Needs attention`, `Changes`, `Verification`, `Next`, `Evidence`) or short bold labels (three words or fewer). Add no extra headings beyond Marshal or the project's template.
 - Put one fact in each bullet. Keep each group to five bullets or fewer unless the user asked for every item.
 - Link each named pull request, run, ticket or document in its bullet. Use Markdown links where supported, or full URLs in plain text. If you do not have the URL, say so and never guess it.
 - Never put local paths, token-bearing URLs or private links in a public text.
@@ -71,7 +71,7 @@ After (following Marshal's section order, honest verification and Plain English 
 > **Verification**
 > - Local unit tests passed on `4e8a1b2`: 42 passed and 0 failed.
 > - CI checks are running: https://github.com/octo-org/shop/actions/runs/9120
-> - Integration tests did not run locally.
+> - Integration tests did not run locally because Docker was stopped.
 >
 > Separately: the wishlist adds up its items the same way. Tell me if you want me to fix that next.
 
