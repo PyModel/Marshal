@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.3.0](https://github.com/PyModel/Marshal/compare/v0.2.0...v0.3.0) (2027-01-02)
+
+
+### Features
+
+* **instructions:** integrate Plain English writing rules into Marshal ([83555a4](https://github.com/PyModel/Marshal/commit/83555a470bd164e55eabe9480950f4d0b3d5226f))
+* **instructions:** integrate Plain English writing rules into Marshal ([81200c1](https://github.com/PyModel/Marshal/commit/81200c12ff129dfb18e499cb831a4d4369d95e21))
+
+
+### Bug Fixes
+
+* **instructions:** address PR review findings on rules and adherence parser ([4b89a56](https://github.com/PyModel/Marshal/commit/4b89a566b3309d3a98d77303eb939985ac141be5))
+
+
+### Documentation
+
+* **plain-english:** scope concise layout rules to replies and explain unrun tests ([005ade3](https://github.com/PyModel/Marshal/commit/005ade35c7d6d78953a91cfb2bb78948dcc2eada))
+
 ## [0.2.0](https://github.com/PyModel/Marshal/compare/v0.1.0...v0.2.0) (2026-12-31)
 
 

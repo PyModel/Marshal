@@ -1,6 +1,6 @@
 {
   "name": "marshal",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Shape output for a reader with ADHD: lead with the next action, number multi-step work, restate state across turns, suppress tangents, give specific time estimates, make wins visible.",
   "author": "elkaix (PyModel LLC)",
   "license": "MIT",
