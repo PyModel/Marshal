@@ -506,12 +506,14 @@ fn every_host_gets_the_same_instructions() {
         "### Verbose replies in full\n",
         "### Action and state",
         "### Never",
+        "### Plain English writing",
         "\n## On-demand rules\n",
         "### Empty, failed and stale results",
         "### Check before you send",
     ] {
         assert_eq!(skill.matches(section).count(), 1, "{section}");
     }
+    assert!(core.contains("private links in a public text"));
     // Each example shows one request and its reply, and the set includes an empty result.
     assert_eq!(skill.matches("<example>\nRequest: ").count(), 3);
     assert_eq!(skill.matches("\n</example>\n").count(), 3);

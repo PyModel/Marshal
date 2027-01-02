@@ -47,7 +47,7 @@ enum Form {
 
 struct Section {
     line: usize,
-    /// `None` for `Verified:`, which carries results but is not a section of the standard.
+    /// `None` for `Verified` and `Not run`, which carry results without ordering constraints.
     label: Option<&'static str>,
     rank: usize,
     form: Form,
@@ -55,20 +55,22 @@ struct Section {
     rest: String,
     /// A labelled bullet that is content of a heading or bold section.
     inside: bool,
+    /// True when the label itself signals unrun checks (e.g. `Not run`).
+    unresolved_label: bool,
 }
 
 fn sections(lines: &[Line]) -> Vec<Section> {
     static FORMS: LazyLock<[Regex; 3]> = LazyLock::new(|| {
         let names = LABELS.map(|(name, _)| name).join("|");
-        let label = format!("(?P<label>{names}|Verified)");
+        let label = format!("(?P<label>{names}|Verified|Not run)");
         [
             format!(
-                r"(?i)^#+[ \t]+[^\p{{L}}\p{{N}}]*{label}[*_]*(?::|[ \t]+[—–-][ \t]|[ \t#]*$)[*_ \t]*(?P<rest>.*)$"
+                r"(?i)^#+[ \t]+[^\p{{L}}\p{{N}}]*{label}[*_]*(?::|[ \t]+[—–·-][ \t]|[ \t#]*$)[*_ \t]*(?P<rest>.*)$"
             ),
             format!(
-                r"(?i)^(?:\*\*|__){label}(?::(?:\*\*|__)|(?:\*\*|__)(?::|[ \t]+[—–-][ \t]|[ \t]*$))[ \t]*(?P<rest>.*)$"
+                r"(?i)^(?:\*\*|__){label}(?::(?:\*\*|__)|(?:\*\*|__)(?::|[ \t]+[—–·-][ \t]|[ \t]*$))[ \t]*(?P<rest>.*)$"
             ),
-            format!(r"(?i)^{label}:[ \t]*(?P<rest>.*)$"),
+            format!(r"(?i)^{label}(?::|[ \t]+[—–·-][ \t])[ \t]*(?P<rest>.*)$"),
         ]
         .map(|s| Regex::new(&s).expect("section label"))
     });
@@ -97,23 +99,48 @@ fn sections(lines: &[Line]) -> Vec<Section> {
             form,
             rest: found["rest"].to_owned(),
             inside: bullet && (in_block || line.indent > 1),
+            unresolved_label: found["label"].eq_ignore_ascii_case("Not run"),
         });
         in_block |= !bullet && known.is_some();
     }
     output
 }
 
+fn standalone_bold(text: &str) -> bool {
+    static BOLD: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"^(?:\*\*(?P<a1>[^*\n]+)\*\*|__(?P<a2>[^_\n]+)__):?[ \t]*$")
+            .expect("standalone bold")
+    });
+    let Some(caps) = BOLD.captures(text) else {
+        return false;
+    };
+    let inner = caps
+        .name("a1")
+        .or_else(|| caps.name("a2"))
+        .map_or("", |m| m.as_str())
+        .trim();
+    !inner.is_empty()
+        && !inner.ends_with(['.', '!', '?'])
+        && inner.split_whitespace().count() <= 4
+        && !is_unresolved(inner)
+}
+
 impl Section {
     /// Whether `lines[index]` starts something that this section does not contain.
     fn ends_at(&self, lines: &[Line], index: usize, sections: &[Section]) -> bool {
         let line = &lines[index];
-        let sibling = sections
-            .iter()
-            .any(|s| s.line == index && s.form != Form::Bullet && s.label.is_some());
+        let sibling = sections.iter().any(|s| {
+            s.line == index && s.form != Form::Bullet && (s.label.is_some() || s.unresolved_label)
+        });
         sibling
             || match self.form {
                 Form::Heading(own) => line.heading().is_some_and(|level| level <= own),
-                Form::Bold => line.heading().is_some(),
+                Form::Bold => {
+                    line.heading().is_some()
+                        || (line.indent <= lines[self.line].indent
+                            && lines[index - 1].kind == Kind::Blank
+                            && standalone_bold(&line.text))
+                }
                 Form::Bullet => {
                     let starts_new = line.item.is_some() || lines[index - 1].kind == Kind::Blank;
                     line.heading().is_some()
@@ -215,11 +242,20 @@ fn is_unresolved(results: &str) -> bool {
     });
     static UNRESOLVED: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(&format!(
-            r"(?ix)\b(?:{STATUS}|(?-i:FAIL)|(?:not|never|didn['’]t|hasn['’]t|haven['’]t)[\s_]+(?:yet\s+)?(?:been\s+)?(?:run|verified|checked|tested|finished|completed?)|still\s+running)\b"
+            r"(?ix)\b(?:{STATUS}|(?-i:FAIL)|(?:not|never|didn['’]t|hasn['’]t|haven['’]t)[\s_]+(?:yet\s+)?(?:been\s+)?(?:run|verified|checked|tested|finished|completed?)|still\s+running|(?:ci|checks?|tests?|suites?|builds?|jobs?|runs?|pipelines?|workflows?|verifications?|lint(?:ing)?|probes?|retr(?:y|ies))(?:\s+(?:checks?|tests?|suites?|builds?|jobs?|runs?))?\s+(?:is|are)\s+(?:now\s+|currently\s+)?running)\b"
         ))
         .expect("unresolved results")
     });
     UNRESOLVED.is_match(&RESOLVED.replace_all(results, " "))
+}
+
+/// Whether a `Not run` section lists actual skipped/unrun checks (rather than `None`).
+fn has_not_run_items(content: &str) -> bool {
+    static EMPTY: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"(?i)^(?:[-*•]\s*)?(?:none|nothing|n/a|0)\.?$").expect("empty not run")
+    });
+    let trimmed = content.trim();
+    !trimmed.is_empty() && !EMPTY.is_match(trimmed)
 }
 
 /// The unqualified success phrase that opens the response, if there is one.
@@ -283,10 +319,10 @@ pub(super) fn check(response: &str) -> Vec<Value> {
     if let Some((value, line)) = text::closing_pleasantry(&lines) {
         findings.push(finding(CLOSER, &value, line));
     }
-    let unresolved = sections
-        .iter()
-        .filter(|s| s.rank == VERIFICATION)
-        .any(|s| is_unresolved(&s.content(&lines, &sections)));
+    let unresolved = sections.iter().filter(|s| s.rank == VERIFICATION).any(|s| {
+        let content = s.content(&lines, &sections);
+        (s.unresolved_label && has_not_run_items(&content)) || is_unresolved(&content)
+    });
     if unresolved && let Some(claim) = success_claim(&lines, first) {
         findings.push(finding(CONFLICT, claim, first + 1));
     }

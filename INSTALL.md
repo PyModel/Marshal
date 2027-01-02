@@ -96,7 +96,8 @@ and clients that deliberately disable instructions or extensions can affect disc
 When you use a custom home, inspect `marshal report --instructions` and install the rules
 through your host's instruction editor.
 
-The default profile shapes public replies. To get the terminal colors, hanging indents and
+The default profile shapes user-facing replies and human-read text (reports, pull requests,
+commit messages, code comments, tickets and notes). To get the terminal colors, hanging indents and
 activity controls, pipe structured agent output to `marshal report`. The host controls its own
 tool rows. Inspect [the input example](examples/stopped-orders.json) for the JSON structure.
 

@@ -412,6 +412,47 @@ fn report_success_claims_match_the_verification_results() {
                 &[],
             ),
             ("All done.\n\n## Verification\n- `test_failed` passed", &[]),
+            (
+                "All tests pass.\n\n- **Verification** · CI is pending.",
+                bad,
+            ),
+            ("All tests pass.\n\n- Verification · CI is pending.", bad),
+            (
+                "All tests pass.\n\n**Verification**\n- CI checks are running.",
+                bad,
+            ),
+            (
+                "All tests pass.\n\n**Verification**\n- CI is now running.",
+                bad,
+            ),
+            (
+                "All tests pass.\n\n**Verification**\n- 12 unit tests passed.\n\n**Not run**\n- Integration tests did not run.",
+                bad,
+            ),
+            (
+                "All tests pass.\n\n**Verification**\n- Unit tests passed.\n\n**Not run**\n- Integration tests",
+                bad,
+            ),
+            (
+                "All tests pass.\n\n**Verification**\n- Unit tests passed.\n\n**Not run**\n- None",
+                &[],
+            ),
+            (
+                "All tests pass.\n\n**Verification**\n- Unit tests passed.\n\n**CI failed**",
+                bad,
+            ),
+            (
+                "All tests pass.\n\n## Verification\n- The smoke test confirmed the service is running.",
+                &[],
+            ),
+            (
+                "All tests pass.\n\n**Verification**\n**Integration tests did not run.**",
+                bad,
+            ),
+            (
+                "All tests pass.\n\n**Verification**\n- 12 unit tests passed.\n\n**Done**\n- Fixed the failed login handler.",
+                &[],
+            ),
         ],
     );
 }
