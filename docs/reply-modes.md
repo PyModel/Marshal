@@ -25,14 +25,18 @@ to use. Press Enter, or run it without a terminal, to keep concise.
 
 ## What loads in a session
 
-- A concise session loads only the short rules, about 10,000 characters. The verbose layout
+- A concise session loads only the short rules, under 12,500 bytes. The verbose layout
   and the JSON contract sit below the `## On-demand rules` heading of the skill: the agent
   reads them through the installed `marshal-report` skill when a reply needs them. That copy
   follows the daily refresh. `marshal report --instructions` prints the copy built into the
   binary, as a fallback. A verbose default loads everything in every session.
+- Reply modes (`concise` and `verbose`) govern user-facing replies only. The Plain English
+  writing rules in the core apply to every human-read text (replies, reports, pull requests,
+  commit messages, code comments, tickets and notes) without changing code or machine output.
+  See [Plain English writing](plain-english.md).
 - The rules also give an exact reply layout, a list of things never to write, the wording
-  for an empty, failed, partial or stale result, and a limit of two retries for a failure
-  that can pass on its own.
+  for an empty, failed, partial or stale result, and a limit of two retries for a transient
+  failure.
 
 ## AGY
 

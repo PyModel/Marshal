@@ -24,12 +24,14 @@ Short, clear and honest replies from your AI coding agent.
 AI coding agents often answer with a wall of text. You have to hunt for the result, and you
 cannot tell what was really tested.
 
-Marshal gives your agent one set of writing rules. After that, every reply:
+Marshal gives your agent one set of Plain English writing rules. After that, every reply and human-read text (reports, pull requests, commit messages, code comments, tickets and notes):
 
 - **Starts with the answer.** The result comes first, not a greeting or a recap.
-- **Stays short.** A question gets one sentence and three to five bullets.
+- **Reads clearly the first time.** Sentences stay short (20 prose words or fewer), active and free of filler or telegram style.
 - **Is honest about checks.** It says what passed, what failed and what did not run.
-- **Tells you what to do next.** If you must act, it says so plainly.
+- **Tells you what to do next.** Required decisions sit on their own line with advice and a reason.
+
+The writing rules are inspired by [ASD-STE100 Simplified Technical English](https://www.asd-ste100.org/), without using its approved dictionary or claiming compliance. See [Plain English writing](docs/plain-english.md).
 
 You install it once. It then works in every new session.
 
@@ -41,10 +43,10 @@ the same question gets this:
 ```text
 Parcel-sort is a Go service that assigns parcels to delivery routes.
 
-- Routing · Groups parcels by postcode and vehicle capacity.
+- Routing · The service groups parcels by postcode and vehicle capacity.
 - API · One HTTP endpoint accepts a batch and returns the route plan.
-- Verification · 212 unit tests passed on a1b2c3d, and 3 were skipped.
-- Not run · Integration tests and the live deployment.
+- Verification · On a1b2c3d, 212 unit tests passed and the runner skipped 3.
+- Not run · Integration tests and the live deployment did not run.
 ```
 
 The project in this example is invented. It shows the shape of a reply.
@@ -132,6 +134,7 @@ See [reply modes in detail](docs/reply-modes.md).
 
 ## Learn more
 
+- [Plain English writing](docs/plain-english.md): sentence rules, artifact formats, example and ASD-STE100 note.
 - [Installation and update details](INSTALL.md): file locations, conflicts and AGY controls.
 - [Reply modes in detail](docs/reply-modes.md): every way to switch, and what loads when.
 - [The report command](docs/report-command.md): the JSON format, streaming and options.
