@@ -62,10 +62,10 @@ After (following Marshal's section order, honest verification and Plain English 
 > I opened pull request 482 to fix the cart total, and CI is running.
 >
 > **Your action**
-> - Tell me if I should merge pull request 482 after CI passes or wait for your review. I recommend merging after CI passes, because the cart bug affects live orders now.
+> - Tell me if I should merge pull request 482 (https://github.com/octo-org/shop/pull/482) after CI passes or wait for your review. I recommend merging after CI passes, because the cart bug affects live orders now.
 >
 > **Changes**
-> - Pull request 482 updates the cart total after a shopper removes an item: https://github.com/octo-org/shop/pull/482
+> - The fix updates the cart total after a shopper removes an item.
 > - The old code added up the items before it removed one.
 >
 > **Verification**
