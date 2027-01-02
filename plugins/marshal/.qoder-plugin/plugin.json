@@ -1,7 +1,7 @@
 {
   "name": "marshal",
   "displayName": "Marshal",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "ADHD-friendly output shaping for Qoder: action first, numbered steps, no tangents, and visible progress.",
   "author": {
     "name": "elkaix",
